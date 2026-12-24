@@ -276,23 +276,54 @@ const weaponTips=[[153,77],[151,77],[151,85],[147,91],[150,87],[145,96],[145,87]
 [142,99],[142,94],[147,94],[147,95],[146,96],[147,94],[145,94],[150,97],
 [145,96],[145,94],[144,93],[145,95],[144,97],[145,96],[146,98],[146,96],
 [144,98],[143,96],[146,91],[130,103],[148,100],[146,83],[145,67],[145,105],[147,100],[146,115]]
+function animationProfile(id){
+return {tempo:1.6+id*.031,phase:id*1.713,kick:1.4+(id*7%11)*.19,head:.025+(id%7)*.006,arm:.055+(id%9)*.009,
+bow:[3,6,35,36].includes(id),heavy:[12,14,24,27,37,39].includes(id),magic:[1,2,15,16,17,18,19,20,21,43,49,53,54,55].includes(id)}
+}
+const motionProfiles=Array.from({length:58},(_,i)=>animationProfile(i))
 function pose(u,id,i){
-let f=Math.max(0,1-(t-(u.fire??-1))/.20)
-return {f,dx:-2.2*f,dy:f*1.1,ang:Math.sin(t*(2+id%7*.2)+i*1.7)*.012-f*.035}
+let spec=motionProfiles[id],age=t-(u.fire??-100),cycle=u.cycle||1,f=Math.max(0,1-age/.19),q=Math.min(1,Math.max(0,age/Math.max(.25,cycle))),loading=age>.19&&age<cycle,load=loading?Math.sin(Math.PI*Math.min(1,(age-.19)/Math.max(.1,cycle-.19))):0
+let idle=Math.sin(t*spec.tempo+spec.phase+i*.63),support=id===50||id===51
+return {f,load:load*(support?0:1),idle,spec,age,dx:0,dy:0,ang:0}
+}
+function deformHero(px,py,p){
+let {spec:s,f,load:l,idle:v}=p,x=px,y=py
+let feet=Math.max(0,Math.min(1,(150-y)/45)),head=Math.max(0,Math.min(1,(92-y)/26)),arm=Math.exp(-(((x-129)/39)**2+((y-102)/28)**2)),body=Math.exp(-(((y-108)/32)**2))
+let duck=f*(s.heavy?3:1.6),lean=v*.6-f*s.kick
+x+=feet*lean+arm*(-f*s.kick*2.7+l*(s.bow?-8:-4))+head*Math.sin(v)*s.head*18
+y+=feet*(duck+v*.45)+head*(v*.65-l*.8)+arm*(l*(s.magic?-8:s.heavy?8:5)-f*(s.bow?1:3))
+return [(x-88)*56/176,(y-88)*56/176]
 }
 function muzzle(x,y,u,id){
-let team=board.includes(u)?board:ally,i=Math.max(0,team.indexOf(u)),p=pose(u,id,i),v=weaponTips[id],xx=(v[0]-88)*56/176,yy=(v[1]-88)*56/176-20
-return [x+(u.face||-1)*(p.dx+xx*Math.cos(p.ang)-yy*Math.sin(p.ang))/ratio,y+3+p.dy+xx*Math.sin(p.ang)+yy*Math.cos(p.ang)]
+let team=board.includes(u)?board:ally,i=Math.max(0,team.indexOf(u)),p=pose(u,id,i),v=weaponTips[id],z=deformHero(v[0],v[1],p)
+return [x+(u.face||-1)*z[0]/ratio,y-17+z[1]]
+}
+function drawPuppet(sprite,p){
+const n=6,size=176/n,vertices=[]
+for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)vertices.push(deformHero(i*size,j*size,p))
+function tri(a0,b0,c0){
+let src=[a0,b0,c0].map(k=>[k%(n+1)*size,Math.floor(k/(n+1))*size]),dst=[vertices[a0],vertices[b0],vertices[c0]], [a,b,c]=src,[d,e,f]=dst
+let den=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1])
+let A=((e[0]-d[0])*(c[1]-a[1])-(f[0]-d[0])*(b[1]-a[1]))/den
+let B=((e[1]-d[1])*(c[1]-a[1])-(f[1]-d[1])*(b[1]-a[1]))/den
+let D=((f[0]-d[0])*(b[0]-a[0])-(e[0]-d[0])*(c[0]-a[0]))/den
+let E=((f[1]-d[1])*(b[0]-a[0])-(e[1]-d[1])*(c[0]-a[0]))/den
+C.save();C.beginPath();dst.forEach((v,i)=>i?C.lineTo(v[0],v[1]):C.moveTo(v[0],v[1]));C.closePath();C.clip()
+C.transform(A,B,D,E,d[0]-A*a[0]-D*a[1],d[1]-B*a[0]-E*a[1]);C.drawImage(sprite,0,0);C.restore()
+}
+for(let j=0;j<n;j++)for(let i=0;i<n;i++){let k=j*(n+1)+i;tri(k,k+1,k+n+1);tri(k+1,k+n+2,k+n+1)}
 }
 function flatHero(x,y,u,i){
 let id=party[u.k],a=art[id],p=pose(u,id,i),d=u.face||-1
 C.save();C.translate(x,y-17)
-let ground=C.createRadialGradient(0,21,0,0,21,22/ratio);ground.addColorStop(0,'#15262288');ground.addColorStop(1,'#15262200');C.fillStyle=ground;C.beginPath();C.ellipse(0,21,23/ratio,4,0,0,7);C.fill()
-C.scale(d/ratio,1);C.translate(p.dx,p.dy+20);C.rotate(p.ang);if(a)C.drawImage(a,-28,-48,56,56);C.restore()
+C.fillStyle='#182a3455';C.beginPath();C.ellipse(0,21,19/ratio,3,0,0,7);C.fill()
+C.scale(d/ratio,1);if(a)drawPuppet(a,p);C.restore()
 sparks(x,y-17,u,id,i)
 if(p.f>.55&&id!==50&&id!==51){let[mx,my]=muzzle(x,y,u,id);C.save();C.translate(mx,my);C.scale(d/ratio,1);poly(id===1?'#9eefff':'#ffeeb1',0,-2,7,-4,5,0,9,2,0,2);C.restore()}
+if(p.load>.5){let v=weaponTips[id],z=deformHero(v[0]-25,v[1]+13,p);C.save();C.translate(x+d*z[0]/ratio,y-17+z[1]);C.scale(d/ratio,1);C.rotate(p.load*.5);rect(-3,-2,6,4,p.spec.magic?'#8beefa':p.spec.bow?'#bfa174':'#d7c6a0',1);C.restore()}
 dot(x+22,y+1,8,u.r>1?'#e04838':'#2361a9');txt(u.r,x+22,y+5,11)
 }
+
 function start(){beginWave()}
 function note(s){msg=s;until=t+2}
 function ui(){refresh();
@@ -568,7 +599,7 @@ let dmg=(team===board&&active==="gear"?1.05:1)*(team===board?(tiles.includes(i)?
 let judge=Math.floor(t/(4-.1*Math.min(15,save.stars[id])))%3
 u.wait/=(1+u.haste)*(u.link?1.18:1)*(id===56&&judge===1?1.8:1)*(u.charge>=4?1.24:1)
 dmg*=(u.link?1.25+.04*(u.link-4):1)*(id===56&&judge===2?2:1)*(u.charge?1+Math.min(40,u.charge)*.05+Math.max(0,u.charge-40)*.01+(u.charge>=8?.4:0):1)
-let [mx,my]=muzzle(x,y,u,id);attack(u,id,e,dmg,lv,team===ally,mx,my)
+u.cycle=u.wait;let [mx,my]=muzzle(x,y,u,id);attack(u,id,e,dmg,lv,team===ally,mx,my)
 })
 fx=fx.filter(f=>(f.time-=dt)>0)
 en=en.filter(e=>{if(e.h>0)return true;if(floor===15&&e.k===4&&!e.reborn){e.reborn=true;e.h=e.max*.35;note("Лич воскрес!");return true}dust.push({...e,end:t+.36});kills++;if(e.k===4)deadBoss++;if(e.ai)aiMoney+=e.k===4?110:14;else money+=Math.round((e.k===4?110:14)*(good===0?2:1));return false})
