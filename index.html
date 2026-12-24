@@ -430,8 +430,8 @@ function stop(a,v){a.stop=Math.max(a.stop,v)}
 function slow(a,v){a.slow=Math.max(a.slow,v)}
 let mult=1
 switch(id){
-case 53:if(Math.random()<.14)for(let a of [e,...others.filter(b=>dist(b)<64).slice(0,2)])if(!a.warped||a.k!==4&&Math.random()<.2){a.d=25;a.warped=true;point(a);strike(a,d*.3,lv,ai)}break
-case 54:case 55:if(n%4===0)fields.push({type:id===54?'warp':'ice',a:e.x,b:e.y,end:t+(id===54?1.1:2.5),d,lv,ai});break
+case 53:if(Math.random()<.14*resistance())for(let a of [e,...others.filter(b=>dist(b)<64).slice(0,2)])if(!a.warped||a.k!==4&&Math.random()<.2){a.d=25;a.warped=true;point(a);strike(a,d*.3,lv,ai)}break
+case 54:case 55:if(n%4===0)fields.push({type:id===54?'warp':'ice',a:e.x,b:e.y,end:t+(id===54?1.1:2.5)*resistance(),d,lv,ai});break
 case 57:if(u.charge)near(75,3,a=>shoot(a,.45));break
 case 0:burn(e,.5,2);break
 case 1:slow(e,1.5);if(n%3===0)stop(e,.7);break
