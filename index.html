@@ -205,7 +205,7 @@ else{a.slow=Math.max(a.slow,.25);strike(a,g.d*dt*.29,g.lv,g.ai)}}
 }
 function showEffects(){
 for(let g of fields){
-let blast=g.type==='blast',r=blast?75*(1-(g.end-t)/.28):60
+let blast=g.type==='blast',r=blast?75*Math.max(0,Math.min(1,1-(g.end-t)/.28)):60
 C.save();C.translate(g.a,g.b);C.rotate(t*4);dot(0,0,r,blast?'#ff9b3544':g.type==='warp'?'#9c47fe66':'#30ddff66')
 for(let j=0;j<12;j++){C.rotate(Math.PI/6);dot(r*.8,0,3,blast?'#ffdd61':'#efffff')}C.restore()}
 for(let g of grenades){let p=1-(g.end-t)/.62,x=g.x+(g.a-g.x)*p,y=g.y+(g.b-g.y)*p-300*p*(1-p)
@@ -561,7 +561,7 @@ if(!hp)finish('Поражение')
 else if(!left&&!en.length)endPhase()
 }
 function rect(x,y,w,h,col,r=5){C.fillStyle=col;C.beginPath();C.roundRect(x,y,w,h,r);C.fill()}
-function dot(x,y,r,col){C.fillStyle=col;C.beginPath();C.arc(x,y,r,0,7);C.fill()}
+function dot(x,y,r,col){if(!(r>0))return;C.fillStyle=col;C.beginPath();C.arc(x,y,r,0,7);C.fill()}
 function poly(col,...p){C.fillStyle=col;C.beginPath();for(let i=0;i<p.length;i+=2)C.lineTo(p[i],p[i+1]);C.fill()}
 function txt(s,x,y,size,col='#fff4d2'){C.font='bold '+size+'px system-ui';C.textAlign='center';C.fillStyle=col;C.save();C.translate(x,y);C.scale(1/ratio,1);C.fillText(s,0,0);C.restore()}
 function hero(x,y,u,i){flatHero(x,y,u,i)}
@@ -857,7 +857,7 @@ function upgrade(k){let cost=prices[levels[k]];if(mode==='play'&&money>=cost){mo
 function refresh(){if(mode==='menu')return;Array.from($('up').children).forEach((el,k)=>{let l=levels[k];el.disabled=mode!=='play'||l===5||money<prices[l];el.lastChild.textContent=jobs[party[k]]+' '+l+' · '+(prices[l]||'★')});if(['lost','won'].includes(mode))$('go').textContent='В меню'}
 $('back').onclick=()=>{if(mode==='play')mode='pause';if(mode==='pause'){if(!confirm('Покинуть бой без награды?'))return;finish('Выход')}home()}
 let prev=0,lastUI=-1000
-function frame(ms){let dt=Math.min(.09,(ms-prev)/1000)*speed;prev=ms;while(dt>0&&mode==='play'){step(Math.min(.03,dt));dt-=.03}if(ms-lastUI>80){ui();lastUI=ms}if(mode!=='menu')draw();requestAnimationFrame(frame)}
+function frame(ms){let dt=Math.min(.09,(ms-prev)/1000)*speed;prev=ms;while(dt>0&&mode==='play'){step(Math.min(.03,dt));dt-=.03}if(ms-lastUI>80){ui();lastUI=ms}requestAnimationFrame(frame);if(mode!=='menu'){C.save();try{draw()}finally{C.restore()}}}
 $('power').previousElementSibling.innerHTML=coin();
 init().then(()=>requestAnimationFrame(frame)).catch(()=>{$('bar').textContent='Ошибка загрузки. Обновите страницу.'})
 </script><script>function safeProgress(p){
