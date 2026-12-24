@@ -259,11 +259,13 @@ if(killMark){let i=board.indexOf(killMark.unit);if(i>=0){let[x,y]=pos(i,false);C
 if(phase==='countdown'){rect(110,279,310,72,'#102133ee',12);txt('БОСС ЧЕРЕЗ '+Math.ceil(bossDue-t),265,309,21,'#ffd472');txt('Призывайте и объединяйте бойцов',265,332,12)}
 }
 function muzzle(x,y,u,id){
+y-=17;
 let d=u.face||-1
 return [x+d*(id===5?17:24)/Math.max(.8,ratio),y-6]}
 function flatHero(x,y,u,i){
+y-=17;
 let a=art[party[u.k]],d=u.face||-1,f=Math.max(0,1-(t-(u.fire??-1))/.20)
-C.save();C.translate(x,y);C.fillStyle='#19242566';C.beginPath();C.ellipse(0,21,19/ratio,4,0,0,7);C.fill()
+C.save();C.translate(x,y);let ground=C.createRadialGradient(2/ratio,21,1,2/ratio,21,23/ratio);ground.addColorStop(0,'#15262299');ground.addColorStop(1,'#15262200');C.fillStyle=ground;C.beginPath();C.ellipse(2/ratio,21,24/ratio,5,0,0,7);C.fill();C.shadowColor='#172b3270';C.shadowBlur=2;C.shadowOffsetX=1;C.shadowOffsetY=1
 C.scale(d/ratio,1)
 if(a){C.drawImage(a,0,a.height*.68,a.width,a.height*.32,-28,8,56,18)
 let id=party[u.k],s=Math.sin(t*(2.1+id%7*.37)+i*1.7),lean=(id%5-2)*.012*s,duck=f*(1+id%4)
@@ -275,7 +277,7 @@ C.save();C.translate(2,0);C.rotate(hand*.024);C.drawImage(a,a.width*.55,a.height
 
 C.restore()}
 C.restore()
-sparks(x,y,u,party[u.k],i);if(f>.55){let[mx,my]=muzzle(x,y,u,party[u.k]);C.save();C.translate(mx,my);C.scale(d/ratio,1);poly('#fff1aa',0,-2,7,-6,5,-1,12,0,5,2,7,6,0,3);C.restore()}
+sparks(x,y,u,party[u.k],i);if(f>.55){let[mx,my]=muzzle(x,y+17,u,party[u.k]);C.save();C.translate(mx,my);C.scale(d/ratio,1);poly('#fff1aa',0,-2,7,-6,5,-1,12,0,5,2,7,6,0,3);C.restore()}
 dot(x+22,y+18,9,u.r>1?'#e04838':'#2361a9');txt(u.r,x+22,y+22,12)
 }
 
