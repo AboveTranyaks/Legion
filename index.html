@@ -633,22 +633,94 @@ const actors=[
 'float spark embers 277,sway tentacle sink 268,float void implode 260',
 'fly fire embers 18,walk slash parts 46,fly inferno fire 14'
 ].join(',').split(',').map(s=>s.split(' '))
+const rigs=[
+// head center, hip height, limb arrangement, wing hinge(s)
+[65,62,69,'tail'],[55,33,66,'walk'],[64,33,62,'many',38,48,72],
+[76,42,60,'four'],[73,50,59,'four'],[61,36,68,'walk'],
+[50,58,66,'crab'],[77,49,60,'four'],[71,33,69,'walk'],
+[75,30,68,'bird',51,47],[64,29,65,'walk'],[57,32,69,'walk'],
+[63,43,76,'walk',42,51],[76,42,58,'four'],[65,33,67,'walk'],
+[67,49,59,'many',52,48],[76,55,66,'four'],[57,40,69,'crab'],
+[73,56,69,'crab'],[54,36,68,'walk'],[65,42,66,'drill'],
+[77,42,56,'four'],[51,34,68,'walk'],[69,31,67,'walk'],
+[68,45,68,'walk',43,40],[70,48,61,'four'],[58,36,67,'walk'],
+[55,53,66,'bird',37,44,68],[55,58,57,'many'],[57,38,64,'walk'],
+[58,60,67,'rotor'],[59,34,64,'walk'],[60,55,56,'many'],
+[72,56,67,'four'],[58,36,67,'walk'],[64,34,67,'walk'],
+[57,40,64,'walk'],[77,46,61,'four'],[59,30,61,'snake'],
+[71,37,70,'bird',49,56],[57,38,68,'walk'],[55,39,59,'arms'],
+[64,39,60,'ghost'],[55,34,68,'walk'],[55,34,68,'ghost'],
+[66,35,65,'bird',49,48],[77,42,61,'four',48,43],[64,32,62,'bird',48,40,74],
+[65,42,57,'four'],[60,33,65,'wheel'],[67,36,67,'walk'],
+[64,54,67,'ooze'],[64,36,64,'walk'],[55,27,60,'many',43,36],
+[72,48,57,'ghost'],[59,51,61,'arms'],[57,51,60,'arms'],
+[70,36,63,'bird',48,44],[60,37,63,'walk'],[75,34,68,'four',46,38]]
+let gaitCache=new Map(),gaitFloor=0
+function limbFrame(id,frame){
+if(gaitFloor!==floor){gaitFloor=floor;gaitCache.clear()}
+let [hx,hy,hip,type,wx,wy,right]=rigs[id],boss=id%3===2,N=boss?144:96,S=N*1.25,pad=(S-N)/2
+let data=gaitCache.get(id)
+if(!data){
+let sheet=document.createElement('canvas');sheet.width=sheet.height=S
+let g=sheet.getContext('2d',{willReadFrequently:true})
+tile(g,boss?chiefs:monsters,boss?Math.floor(id/3):2*Math.floor(id/3)+id%3,boss?4:8,pad,pad,N,N)
+data={pixels:g.getImageData(0,0,S,S).data,frames:[]};gaitCache.set(id,data)}
+if(data.frames[frame])return data.frames[frame]
+let pic=document.createElement('canvas');pic.width=pic.height=S
+let ctx=pic.getContext('2d'),img=ctx.createImageData(S,S),out=img.data,src=data.pixels
+let phase=frame*Math.PI/10,step=Math.sin(phase),lift=Math.cos(phase),flap=Math.sin(phase+0.4),nod=Math.sin(2*phase+.3)
+let clamp=v=>Math.min(1,Math.max(0,v))
+for(let j=0;j<S;j++)for(let i=0;i<S;i++){
+let x=(i-pad)*100/N,y=(j-pad)*100/N,dx=0,dy=0
+let side=Math.tanh((x-49)/7),leg=clamp((y-hip+6)/24),arm=clamp((Math.abs(x-50)-8)/22)*clamp((y-28)/21)*clamp((hip+13-y)/13)
+let head=clamp(2-((x-hx)/23)**2-((y-hy)/21)**2)
+let swing=side*step,up=side*lift
+if(type==='four'||type==='many'||type==='crab'){
+let angle=phase+(type==='many'?x*.23:x*.111)
+swing=Math.sin(angle);up=Math.cos(angle)
+dx+=leg*swing*5.4;dy-=leg*Math.max(0,up)*6
+if(type==='crab')dy+=arm*side*step*6
+}else if(type==='arms'||type==='ghost'||type==='snake'||type==='ooze'||type==='tail'){
+let wave=Math.sin(phase+x*.088+y*.057)
+dx+=leg*wave*5;dy+=leg*Math.cos(phase+x*.125)*4
+if(type==='tail')dx+=clamp((55-y)/35)*step*6
+if(type==='snake')dx+=Math.sin(phase+y*.085)*4
+if(type==='arms'||type==='ghost')dy+=arm*wave*6
+if(type==='ooze')dy+=clamp((55-y)/35)*nod*5
+}else if(type==='rotor'){
+dy+=side*step*4;dx+=clamp((48-y)/15)*side*lift*4
+}else if(type==='wheel'){
+dy+=head*nod*2
+}else{
+dx+=leg*swing*6;dy-=leg*Math.max(0,up)*6.5
+dx-=arm*side*step*5;dy+=arm*(side*lift*4+step*2)
+if(type==='drill')dx+=arm*lift*4
+}
+dx+=head*(1.8*step-(y-hy)*.075*nod)
+dy+=head*(1.65*nod+(x-hx)*.075*nod)
+if(wx){
+let pivot=right&&x>hx?right:wx,dist=pivot===right?x-pivot:pivot-x
+let weight=clamp((dist+3)/15)*clamp((wy+(id===9?45:34)-y)/16)
+let spread=flap*(id===15?.64:.44)
+dy-=weight*spread*dist;dx+=weight*(y-wy)*spread*.43*(pivot===right?-1:1)
+}
+let u=i-dx*N/100,v=j-dy*N/100,m=Math.floor(u),n=Math.floor(v)
+if(m<0||m>=S-1||n<0||n>=S-1)continue
+let a=u-m,b=v-n,k=4*(n*S+m),z=4*(j*S+i)
+for(let l=0;l<4;l++,k++)out[z+l]=(1-b)*((1-a)*src[k]+a*src[k+4])+b*((1-a)*src[k+S*4]+a*src[k+S*4+4])
+}
+ctx.putImageData(img,0,0);data.frames[frame]=pic;return pic
+}
+
 function enemyActor(e,boss,n,size){
 let id=(floor-1)*3+(boss?2:n),[g,a,z,h]=actors[id],tint='hsl('+h+' 90% 65%)'
 let life=e.end?Math.max(0,(e.end-t)/(boss?.9:.55)):1,k=1-life
 let p=e.d/(6+id%7+id*.035+(boss?6:0))+id,v=Math.sin(p),b=Math.abs(v),x=0,y=-3*b,r=.09*v,X=1,Y=1
-switch(g){
-case 'fly':y=-8+6*v;X+=.09*Math.cos(3*p);break
-case 'float':y=-6+4*v;r*=.4;break
-case 'hop':y=-10*Math.max(0,v);Y+=.13*v;X-=.1*v;break
-case 'heavy':y=-6*b*b;Y-=.1*(1-b);break
-case 'crawl':X+=.08*v;y=-b;break
-case 'sway':x=4*v;r*=2;break
-case 'run':X+=.08*Math.cos(2*p);y=-5*b;break
-case 'rush':r+=.14;x=2*v;break
-case 'dig':y=4+6*v;Y-=.18*b;break
-case 'ooze':Y+=.2*v;X-=.14*v;y=-4*v;break
-}
+let flying=!!rigs[id][4]&&id!==12&&id!==2
+let cycle=e.d/(flying?3.9:boss?8:g==='run'?4.4:5.7)+id
+let frame=Math.floor(cycle*20/(2*Math.PI))%20
+y=flying?-6+2*Math.sin(cycle):g==='hop'?-7*Math.max(0,Math.sin(cycle)):g==='float'?-4+2*v:-1.3*Math.abs(Math.sin(cycle))
+r=0
 let q=e.end?0:e.d>694?Math.min(1,(e.d-694)/45):boss&&e.flash>t?1-(e.flash-t)/.55:0
 let hit=Math.sin(Math.PI*q),swing=Math.sin(q*6.28),lunge=/bite|leap|ram|slide|dive|peck|stab|drill|sting/.test(a),slash=/punch|pick|slash|claw|pinch|cleave|grasp|smash|quake|tentacle/.test(a)
 if(lunge){x+=hit*(9+id%5)-4*swing;r+=.24*hit;y-=4*hit}
@@ -665,7 +737,7 @@ else{r+=k*(z==='implode'?6:1.2);scale*=life}}
 C.save();C.translate(x,y);C.rotate(r);C.scale(scale*X,scale*Y)
 if(t-e.hit<.09)C.filter='brightness(1.7)'
 if(e.phase>t)C.globalAlpha*=.4
-tile(C,boss?chiefs:monsters,boss?floor-1:(floor-1)*2+n,boss?4:8,-size/2,-size/2,size,size)
+C.drawImage(limbFrame(id,frame),-size*.625,-size*.625,size*1.25,size*1.25)
 C.restore()
 if(e.end){
 for(let j=0;j<(boss?16:9);j++){
