@@ -1014,6 +1014,8 @@ let first=!save.nick,d=$('info'),chosen=unlocked(save.avatar)?save.avatar:0
 popup('<h2>'+(first?'Добро пожаловать в Легион':'Профиль командира')+'</h2><input id=nick maxlength=16 autocomplete=off placeholder="Ваше имя"><p>'+(first?'Введите имя и выберите портрет':'Смена имени · 1 000 баксов. Портрет меняется бесплатно.')+'</p><div id=faces>'+Array.from({length:20},(_,i)=>'<button '+(unlocked(i)?'':'disabled')+'>'+face(i)+(unlocked(i)?'':'<small>Этаж '+avatarGate(i)+'</small>')+'</button>').join('')+'</div><p id=errNick></p><button class=gold id=acceptNick>Сохранить</button><button onclick="accountPanel()">Перенос прогресса</button><button style="background:#952e30" onclick="wipeProfile()">Сбросить данные</button>')
 if(first){d.lastElementChild.remove();d.oncancel=e=>{if(!save.nick)e.preventDefault()}}
 $('nick').value=save.nick
+const accountButton=d.querySelector('button[onclick="accountPanel()"]')
+accountButton.textContent='Вход и регистрация · Облако'
 let buttons=Array.from($('faces').children)
 function select(i){chosen=i;buttons.forEach((b,j)=>b.classList.toggle('picked',i===j))}
 buttons.forEach((b,i)=>b.onclick=()=>select(i));select(chosen)
@@ -1281,7 +1283,30 @@ localStorage.legionBackup=JSON.stringify(save);localStorage.legionTower1=JSON.st
 (()=>{
 const url='https://hquasxsohfcotxcumoeq.supabase.co', key='sb_publishable_xIdc3RHEqsxL8AjguE9smg_xdZL4Vik' // Supabase project URL and publishable key only
 if(!url||!key)return
-let session,revision,dirty=false,busy=false,conflict=false
+let session,revision,dirty=false,busy=false,conflict=false,polling=false
+let base=structuredClone(save)
+const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)
+function rewardDelta(before,after){
+const {bucks,coins,open,box,...rest}=before
+const {bucks:b,coins:c,open:o,box:q,...other}=after
+if(canonical(rest)!==canonical(other)||b<bucks||c<coins||
+canonical(o.slice(0,open.length))!==canonical(open)||canonical(q.slice(0,box.length))!==canonical(box))return null
+return {bucks:b-bucks,coins:c-coins,heroes:o.slice(open.length),boxes:q.slice(box.length)}
+}
+function historyKey(){return 'legionReceipts:'+session.user.id}
+function receipts(){try{return JSON.parse(localStorage.getItem(historyKey())||'[]')}catch{return []}}
+function announce(delta){
+const message=[delta.bucks&&delta.bucks.toLocaleString('ru')+' баксов',delta.coins&&delta.coins+' золота',delta.boxes.length&&'Сундуки × '+delta.boxes.length,...delta.heroes.map(i=>jobs[i])].filter(Boolean).join(' · ')
+if(!message)return
+const line=new Date().toLocaleString('ru')+' — '+message
+localStorage.setItem(historyKey(),JSON.stringify([line,...receipts()].slice(0,30)))
+const toast=document.createElement('div')
+toast.setAttribute('role','status')
+toast.style.cssText='position:fixed;top:10%;left:50%;transform:translateX(-50%);z-index:9999;background:#123931;color:#ffe08b;border:2px solid #ffc547;border-radius:14px;padding:14px;pointer-events:none'
+toast.textContent='Получено · '+message
+;($('info').open?$('info'):document.body).append(toast)
+setTimeout(()=>toast.remove(),5000)
+}
 const db='/rest/v1/legion_saves'
 async function api(path,method='GET',body){
 const headers={apikey:key,'Content-Type':'application/json'}
@@ -1293,15 +1318,16 @@ return r.status===204?null:r.json()
 }
 function status(s){let el=$('syncState');if(el)el.textContent=s;document.querySelector('.person')?.setAttribute('title',s)}
 async function flush(){
-if(busy||!session||revision===undefined||conflict||!dirty)return
+if(busy||polling||!session||revision===undefined||conflict||!dirty)return
 busy=true
 try{
 while(dirty){
 dirty=false
 const uid=session.user.id
-let row={payload:save,revision:revision+1,user_id:uid}
+let row={payload:structuredClone(save),revision:revision+1,user_id:uid}
 let rows=revision?await api(db+'?user_id=eq.'+uid+'&revision=eq.'+revision,'PATCH',row):await api(db,'POST',row)
-if(!rows.length){conflict=true;throw Error('На другом устройстве есть изменения. Загрузите облачную копию.')}
+if(!rows.length){dirty=true;setTimeout(pollCloud,300);return}
+base=row.payload
 revision++;localStorage.legionRevision=uid+':'+revision
 status('Прогресс сохранён в облаке.')
 }
@@ -1310,22 +1336,34 @@ status('Прогресс сохранён в облаке.')
 window.queueCloudSave=()=>{if(session&&revision!==undefined){dirty=true;flush()}}
 window.addEventListener('online',flush)
 async function pollCloud(){
-if(!session||revision===undefined||dirty||busy||conflict)return
+if(!session||!revision||polling||busy||conflict)return
+polling=true
+const owner=session,uid=session.user.id
 try{
 let [row]=await api(db+'?select=payload,revision&user_id=eq.'+session.user.id)
+if(session!==owner)return
 if(row&&Number(row.revision)>Number(revision)){
+if(localStorage.legionRevision!==uid+':'+revision){conflict=true;return status('Другая вкладка изменила прогресс. Проверьте облачную копию.')}
+const delta=rewardDelta(base,safeProgress(row.payload))
+if(!delta){conflict=true;return status('В облаке другой прогресс. Проверьте его перед загрузкой.')}
 localStorage.legionBackup=localStorage.legionTower1
-save=safeProgress(row.payload)
+save.bucks+=delta.bucks
+save.coins+=delta.coins
+save.box.push(...delta.boxes)
+for(const id of delta.heroes)if(!save.open.includes(id))save.open.push(id)
+base=structuredClone(row.payload)
 localStorage.legionTower1=JSON.stringify(save)
 revision=Number(row.revision)
 localStorage.legionRevision=session.user.id+':'+revision
 status('Получены обновления из облака.')
-home(tab)
+if(mode==='menu')home(tab)
+announce(delta)
 }
-}catch(e){/* временная ошибка сети не мешает игре */}
+}catch(e){status(e.message)}finally{polling=false;if(dirty&&session===owner)flush()}
 }
 window.cloudPoll=pollCloud
 setInterval(pollCloud,15000)
+window.addEventListener('focus',pollCloud)
 async function load(){
 let [row]=await api(db+'?select=payload,revision&user_id=eq.'+session.user.id)
 if(row){
@@ -1344,7 +1382,11 @@ window.openAccount=()=>{
 popup('<h2>Профиль Легиона</h2><p id=syncState></p>'+(session?'<button id=downloadSave>Загрузить из облака</button><button id=retrySave>Повторить отправку</button><button id=logout>Выйти</button>':'<form id=authForm><input required type=email placeholder="Почта" autocomplete=email><input required type=password minlength=8 autocomplete=current-password placeholder="Пароль от 8 символов"><button>Войти</button><button value=signup>Регистрация</button></form>'))
 if(session){
 status(conflict?'Конфликт версий':dirty||busy?'Синхронизация не завершена':revision?'Синхронизация включена':'Выберите облачное сохранение')
-$('downloadSave').onclick=()=>{if(!busy)load().catch(e=>status(e.message))}
+const history=document.createElement('button')
+history.textContent='История наград на устройстве'
+history.onclick=()=>{popup('<h2>Получено из облака</h2><div id=receipts></div>');const list=$('receipts');list.style.whiteSpace='pre-line';list.textContent=receipts().join('\n')||'Пока нет новых наград'}
+$('downloadSave').before(history)
+$('downloadSave').onclick=()=>{if(!busy&&!polling)load().catch(e=>status(e.message))}
 $('retrySave').onclick=flush
 $('logout').onclick=()=>{if(busy||dirty&&!confirm('Остались местные изменения. Выйти без отправки?'))return;sessionStorage.removeItem('legionAuth');session=null;revision=undefined;dirty=conflict=false;window.openAccount()}
 }else $('authForm').onsubmit=async e=>{
@@ -1361,7 +1403,7 @@ session=auth;busy=false;window.openAccount();await load()
 try{
 let auth=JSON.parse(sessionStorage.legionAuth||'null')
 let [uid,rev]=(localStorage.legionRevision||'').split(':')
-if(auth&&uid===auth.user.id&&auth.expires_at>Date.now()/1000){session=auth;revision=Number(rev)}
+if(auth&&uid===auth.user.id&&auth.expires_at>Date.now()/1000){session=auth;revision=Number(rev);setTimeout(pollCloud,1000)}
 }catch{}
 })()
 </script></html>
