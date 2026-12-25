@@ -1309,6 +1309,23 @@ status('Прогресс сохранён в облаке.')
 }
 window.queueCloudSave=()=>{if(session&&revision!==undefined){dirty=true;flush()}}
 window.addEventListener('online',flush)
+async function pollCloud(){
+if(!session||revision===undefined||dirty||busy||conflict)return
+try{
+let [row]=await api(db+'?select=payload,revision&user_id=eq.'+session.user.id)
+if(row&&Number(row.revision)>Number(revision)){
+localStorage.legionBackup=localStorage.legionTower1
+save=safeProgress(row.payload)
+localStorage.legionTower1=JSON.stringify(save)
+revision=Number(row.revision)
+localStorage.legionRevision=session.user.id+':'+revision
+status('Получены обновления из облака.')
+home(tab)
+}
+}catch(e){/* временная ошибка сети не мешает игре */}
+}
+window.cloudPoll=pollCloud
+setInterval(pollCloud,15000)
 async function load(){
 let [row]=await api(db+'?select=payload,revision&user_id=eq.'+session.user.id)
 if(row){
