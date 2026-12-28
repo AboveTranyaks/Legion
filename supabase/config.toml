@@ -1,0 +1,2 @@
+[functions.legion-register]
+verify_jwt = false

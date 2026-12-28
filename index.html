@@ -1483,6 +1483,14 @@ localStorage.legionBackup=JSON.stringify(save);localStorage.legionTower1=JSON.st
 (()=>{
 const url='https://hquasxsohfcotxcumoeq.supabase.co', key='sb_publishable_xIdc3RHEqsxL8AjguE9smg_xdZL4Vik' // Supabase project URL and publishable key only
 if(!url||!key)return
+const loginPattern=/^[\p{L}\p{N}_]{3,20}$/u
+async function loginEmail(login){
+const name=login.trim().normalize('NFKC').toLowerCase()
+if(!loginPattern.test(name))throw Error('Логин: 3–20 букв, цифр или символов _.')
+const bytes=new TextEncoder().encode('legion-login:'+name)
+const digest=await crypto.subtle.digest('SHA-256',bytes)
+return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')+'@accounts.abovetranyaks.github.io'
+}
 let session,revision,dirty=false,busy=false,conflict=false,polling=false
 let base=structuredClone(save)
 const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)
@@ -1514,7 +1522,7 @@ const headers={apikey:key,'Content-Type':'application/json'}
 if(session)headers.Authorization='Bearer '+session.access_token
 if(path.startsWith(db))headers.Prefer='return=representation'
 const r=await fetch(url+path,{method,headers,body:JSON.stringify(body)})
-if(!r.ok)throw Error(r.status===401?'Войдите снова.':r.status===400?'Проверьте почту и пароль.':'Ошибка синхронизации. Проверьте подключение.')
+if(!r.ok){let detail=await r.json().catch(()=>({}));throw Error(detail.msg||detail.message||detail.error_description||(path.startsWith('/auth/v1/')?'Проверьте логин и пароль.':r.status===401?'Войдите снова.':'Ошибка синхронизации. Проверьте подключение.'))}
 return r.status===204?null:r.json()
 }
 function status(s){let el=$('syncState');if(el)el.textContent=s;document.querySelector('.person')?.setAttribute('title',s)}
@@ -1567,7 +1575,7 @@ announce(delta)
 window.cloudPoll=pollCloud
 setInterval(pollCloud,15000)
 window.addEventListener('focus',pollCloud)
-async function load(){
+async function load(newAccount=false){
 let [row]=await api(db+'?select=payload,revision&user_id=eq.'+session.user.id)
 if(row){
 if(!confirm('Загрузить сохранение из облака? Этаж '+row.payload.limit+', побед '+row.payload.wins+'. Местная копия останется в резерве.'))return
@@ -1576,13 +1584,13 @@ localStorage.legionTower1=JSON.stringify(safeProgress(row.payload))
 localStorage.legionRevision=session.user.id+':'+row.revision
 sessionStorage.legionAuth=JSON.stringify(session)
 location.reload()
-}else if(confirm('Сохранить текущий прогресс в новом аккаунте?')){
+}else if(newAccount||confirm('Сохранить текущий прогресс в новом аккаунте?')){
 revision=0;dirty=true;await flush()
 if(revision)sessionStorage.legionAuth=JSON.stringify(session)
 }
 }
 window.openAccount=()=>{
-popup('<h2>Профиль Легиона</h2><p id=syncState></p>'+(session?'<button id=downloadSave>Загрузить из облака</button><button id=retrySave>Повторить отправку</button><button id=logout>Выйти</button>':'<form id=authForm><input required type=email placeholder="Почта" autocomplete=email><input required type=password minlength=8 autocomplete=current-password placeholder="Пароль от 8 символов"><button>Войти</button><button value=signup>Регистрация</button></form>'))
+popup('<h2>Профиль Легиона</h2><p id=syncState></p>'+(session?'<button id=downloadSave>Загрузить из облака</button><button id=retrySave>Повторить отправку</button><button id=logout>Выйти</button>':'<form id=authForm><input id=gameLogin required minlength=3 maxlength=20 placeholder="Логин" autocomplete=username><input id=gamePassword required type=password minlength=8 autocomplete=current-password placeholder="Пароль от 8 символов"><button type=submit value=login>Войти</button><button type=submit value=signup>Создать аккаунт</button></form><button id=oldAccount>У меня аккаунт с почтой</button><p id=authHint>Логин: 3–20 букв, цифр или _. Запомните пароль: без почты восстановить его нельзя.</p>'))
 if(session){
 status(conflict?'Конфликт версий':dirty||busy?'Синхронизация не завершена':revision?'Синхронизация включена':'Выберите облачное сохранение')
 const history=document.createElement('button')
@@ -1592,15 +1600,21 @@ $('downloadSave').before(history)
 $('downloadSave').onclick=()=>{if(!busy&&!polling)load().catch(e=>status(e.message))}
 $('retrySave').onclick=flush
 $('logout').onclick=()=>{if(busy||dirty&&!confirm('Остались местные изменения. Выйти без отправки?'))return;sessionStorage.removeItem('legionAuth');session=null;revision=undefined;dirty=conflict=false;window.openAccount()}
-}else $('authForm').onsubmit=async e=>{
+}else {
+let legacy=false
+$('oldAccount').onclick=()=>{legacy=!legacy;$('gameLogin').type=legacy?'email':'text';$('gameLogin').placeholder=legacy?'Почта':'Логин';$('gameLogin').autocomplete=legacy?'email':'username';$('gameLogin').value='';$('oldAccount').textContent=legacy?'Войти по логину':'У меня аккаунт с почтой';$('authHint').textContent=legacy?'Для ранее созданного аккаунта используйте его почту и пароль.':'Логин: 3–20 букв, цифр или _. Запомните пароль: без почты восстановить его нельзя.';document.querySelector('#authForm button[value=signup]').hidden=legacy}
+$('authForm').onsubmit=async e=>{
 e.preventDefault();if(busy)return;busy=true
 let form=e.target
 try{
-let auth=await api('/auth/v1/'+(e.submitter?.value==='signup'?'signup':'token?grant_type=password'),'POST',{email:form[0].value.trim(),password:form[1].value})
+let signup=e.submitter?.value==='signup',email=legacy?$('gameLogin').value.trim():await loginEmail($('gameLogin').value)
+if(signup)await api('/functions/v1/legion-register','POST',{login:$('gameLogin').value.trim(),password:$('gamePassword').value})
+let auth=await api('/auth/v1/token?grant_type=password','POST',{email,password:$('gamePassword').value})
 form.reset()
-if(!auth.access_token)return status('Проверьте письмо для подтверждения регистрации, затем войдите.')
-session=auth;busy=false;window.openAccount();await load()
+if(!auth.access_token)return status('Не удалось войти в созданный аккаунт. Повторите вход.')
+session=auth;busy=false;window.openAccount();await load(signup)
 }catch(err){status(err.message)}finally{busy=false}
+}
 }
 }
 try{
