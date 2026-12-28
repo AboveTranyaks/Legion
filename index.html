@@ -1272,7 +1272,7 @@ transferPanel()
 
 function wallet(){return '<div class=wallet><button onclick="storePage()">'+coin('cash')+save.bucks+' <em>+</em></button><button onclick="storePage()">'+coin('gold')+save.coins.toLocaleString('ru-RU')+' <em>+</em></button></div>'}
 function head(){
-return '<div class=topline><button class=person onclick="profile()">'+face(save.avatar)+'<div>'+save.nick+'<small>Профиль · Ур. '+rank()+'　'+save.total%600+'/600</small><div class=track><div style="width:'+save.total%600/6+'%"></div></div></div></button>'+wallet()+'<strong class=xpCount>✦ '+save.xp+'</strong><button id=full onclick="fullscreen()" aria-label="Полный экран">⛶</button></div><nav>'+[3,1,0,2].map((x,i)=>'<button class="'+(tab===x?'current':'')+'" onclick="home('+x+');window.scrollTo(0,0)">'+symbolAt(i)+['Магазин','Герои','Бой','Статистика'][i]+'</button>').join('')+'</nav>'
+return '<div class=topline><button class=person onclick="profile()">'+face(save.avatar)+'<div>'+save.nick+'<small>Профиль · Ур. '+rank()+'　'+save.total%600+'/600</small><small class=accountBadge style="color:'+(window.legionAccount?.signedIn?'#8df2bc':'#ffd78b')+'">'+(window.legionAccount?.signedIn?'✓ Вход выполнен · облако':'Гость · вход в профиль')+'</small><div class=track><div style="width:'+save.total%600/6+'%"></div></div></div></button>'+wallet()+'<strong class=xpCount>✦ '+save.xp+'</strong><button id=full onclick="fullscreen()" aria-label="Полный экран">⛶</button></div><nav>'+[3,1,0,2].map((x,i)=>'<button class="'+(tab===x?'current':'')+'" onclick="home('+x+');window.scrollTo(0,0)">'+symbolAt(i)+['Магазин','Герои','Бой','Статистика'][i]+'</button>').join('')+'</nav>'
 }
 function hub(){
 let v=worlds[floor-1],badge=[save.day<today()?'!':'✓',save.tokens,equipped?'✓':save.gear+save.fund+save.ice,floor]
@@ -1492,6 +1492,12 @@ const digest=await crypto.subtle.digest('SHA-256',bytes)
 return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')+'@accounts.abovetranyaks.github.io'
 }
 let session,revision,dirty=false,busy=false,conflict=false,polling=false
+function accountName(){return session?.user?.user_metadata?.legion_login||session?.user?.email||''}
+function updateAccount(){
+window.legionAccount={signedIn:!!session,name:accountName()}
+let badge=document.querySelector('.accountBadge')
+if(badge){badge.textContent=session?'✓ Вход выполнен · облако':'Гость · вход в профиль';badge.style.color=session?'#8df2bc':'#ffd78b'}
+}
 let base=structuredClone(save)
 const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)
 function rewardDelta(before,after){
@@ -1590,8 +1596,9 @@ if(revision)sessionStorage.legionAuth=JSON.stringify(session)
 }
 }
 window.openAccount=()=>{
-popup('<h2>Профиль Легиона</h2><p id=syncState></p>'+(session?'<button id=downloadSave>Загрузить из облака</button><button id=retrySave>Повторить отправку</button><button id=logout>Выйти</button>':'<form id=authForm style="display:grid;gap:8px"><input id=gameLogin required minlength=3 maxlength=20 placeholder="Логин" autocomplete=username style="box-sizing:border-box;width:100%;min-width:0"><input id=gamePassword required type=password minlength=8 autocomplete=current-password placeholder="Пароль от 8 символов" style="box-sizing:border-box;width:100%;min-width:0"><button type=submit value=login>Войти</button><button type=submit value=signup>Создать аккаунт</button></form><button id=oldAccount>У меня аккаунт с почтой</button><p id=authHint>Логин: 3–20 букв, цифр или _. Запомните пароль: без почты восстановить его нельзя.</p>'))
+popup('<h2>Профиль Легиона</h2><p id=syncState></p>'+(session?'<p id=accountName></p><button id=downloadSave>Загрузить из облака</button><button id=retrySave>Повторить отправку</button><button id=logout>Выйти</button>':'<form id=authForm style="display:grid;gap:8px"><input id=gameLogin required minlength=3 maxlength=20 placeholder="Логин" autocomplete=username style="box-sizing:border-box;width:100%;min-width:0"><input id=gamePassword required type=password minlength=8 autocomplete=current-password placeholder="Пароль от 8 символов" style="box-sizing:border-box;width:100%;min-width:0"><button type=submit value=login>Войти</button><button type=submit value=signup>Создать аккаунт</button></form><button id=oldAccount>У меня аккаунт с почтой</button><p id=authHint>Логин: 3–20 букв, цифр или _. Запомните пароль: без почты восстановить его нельзя.</p>'))
 if(session){
+updateAccount();$('accountName').textContent='✓ Вы вошли как '+accountName()
 status(conflict?'Конфликт версий':dirty||busy?'Синхронизация не завершена':revision?'Синхронизация включена':'Выберите облачное сохранение')
 const history=document.createElement('button')
 history.textContent='История наград на устройстве'
@@ -1599,7 +1606,7 @@ history.onclick=()=>{popup('<h2>Получено из облака</h2><div id=r
 $('downloadSave').before(history)
 $('downloadSave').onclick=()=>{if(!busy&&!polling)load().catch(e=>status(e.message))}
 $('retrySave').onclick=flush
-$('logout').onclick=()=>{if(busy||dirty&&!confirm('Остались местные изменения. Выйти без отправки?'))return;sessionStorage.removeItem('legionAuth');session=null;revision=undefined;dirty=conflict=false;window.openAccount()}
+$('logout').onclick=()=>{if(busy||dirty&&!confirm('Остались местные изменения. Выйти без отправки?'))return;sessionStorage.removeItem('legionAuth');session=null;revision=undefined;dirty=conflict=false;updateAccount();window.openAccount()}
 }else {
 let legacy=false
 $('oldAccount').onclick=()=>{legacy=!legacy;$('gameLogin').type=legacy?'email':'text';$('gameLogin').minLength=legacy?0:3;$('gameLogin').maxLength=legacy?254:20;$('gameLogin').placeholder=legacy?'Почта':'Логин';$('gameLogin').autocomplete=legacy?'email':'username';$('gameLogin').value='';$('oldAccount').textContent=legacy?'Войти по логину':'У меня аккаунт с почтой';$('authHint').textContent=legacy?'Для ранее созданного аккаунта используйте его почту и пароль.':'Логин: 3–20 букв, цифр или _. Запомните пароль: без почты восстановить его нельзя.';document.querySelector('#authForm button[value=signup]').hidden=legacy}
@@ -1622,5 +1629,6 @@ let auth=JSON.parse(sessionStorage.legionAuth||'null')
 let [uid,rev]=(localStorage.legionRevision||'').split(':')
 if(auth&&uid===auth.user.id&&auth.expires_at>Date.now()/1000){session=auth;revision=Number(rev);setTimeout(pollCloud,1000)}
 }catch{}
+updateAccount()
 })()
 </script></html>
