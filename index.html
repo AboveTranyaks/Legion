@@ -1287,16 +1287,16 @@ let session,revision,dirty=false,busy=false,conflict=false,polling=false
 let base=structuredClone(save)
 const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)
 function rewardDelta(before,after){
-const {bucks,coins,open,box,...rest}=before
-const {bucks:b,coins:c,open:o,box:q,...other}=after
-if(canonical(rest)!==canonical(other)||b<bucks||c<coins||
+const {bucks,coins,xp,open,box,...rest}=before
+const {bucks:b,coins:c,xp:x,open:o,box:q,...other}=after
+if(canonical(rest)!==canonical(other)||b<bucks||c<coins||x<xp||
 canonical(o.slice(0,open.length))!==canonical(open)||canonical(q.slice(0,box.length))!==canonical(box))return null
-return {bucks:b-bucks,coins:c-coins,heroes:o.slice(open.length),boxes:q.slice(box.length)}
+return {bucks:b-bucks,coins:c-coins,xp:x-xp,heroes:o.slice(open.length),boxes:q.slice(box.length)}
 }
 function historyKey(){return 'legionReceipts:'+session.user.id}
 function receipts(){try{return JSON.parse(localStorage.getItem(historyKey())||'[]')}catch{return []}}
 function announce(delta){
-const message=[delta.bucks&&delta.bucks.toLocaleString('ru')+' баксов',delta.coins&&delta.coins+' золота',delta.boxes.length&&'Сундуки × '+delta.boxes.length,...delta.heroes.map(i=>jobs[i])].filter(Boolean).join(' · ')
+const message=[delta.bucks&&delta.bucks.toLocaleString('ru')+' баксов',delta.coins&&delta.coins+' золота',delta.xp&&delta.xp+' опыта',delta.boxes.length&&'Сундуки × '+delta.boxes.length,...delta.heroes.map(i=>jobs[i])].filter(Boolean).join(' · ')
 if(!message)return
 const line=new Date().toLocaleString('ru')+' — '+message
 localStorage.setItem(historyKey(),JSON.stringify([line,...receipts()].slice(0,30)))
@@ -1349,6 +1349,8 @@ if(!delta){conflict=true;return status('В облаке другой прогр�
 localStorage.legionBackup=localStorage.legionTower1
 save.bucks+=delta.bucks
 save.coins+=delta.coins
+save.xp+=(delta.xp||0)
+save.total+=(delta.xp||0)
 save.box.push(...delta.boxes)
 for(const id of delta.heroes)if(!save.open.includes(id))save.open.push(id)
 base=structuredClone(row.payload)
