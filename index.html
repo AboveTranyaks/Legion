@@ -722,7 +722,10 @@ requestAnimationFrame(tick)
 function same(a,b){return a&&b&&a!==b&&(a.k===b.k||party[a.k]===52||party[b.k]===52)&&a.r===b.r&&a.r<10}
 function point(e){e.x=65+Math.max(0,e.d-290)*418/449;e.y=315+(e.ai?-1:1)*Math.max(0,290-e.d)}
 function pos(i,ai){return [148+i%4*74,(ai?66:384)+60*Math.floor(i/4)]}
-function resistance(){let gap=floor-1-party.reduce((n,i)=>n+save.stars[i],0)/5;return Math.max(.055,Math.pow(.032,Math.max(0,gap)**1.12))}
+function resistance(){
+ let missing=Math.max(0,5*(floor-1)-party.reduce((n,i)=>n+save.stars[i],0))
+ return Math.max(.055,.32**missing)
+}
 function strike(e,d,l,ai,id){d*=resistance();
 if(e.guard>0){let absorbed=Math.min(e.guard,d);e.guard-=absorbed;d-=absorbed}
 if(e.k===4){
@@ -1198,7 +1201,7 @@ g.translate(88,5);g.drawImage(im,cut*im.width,0,im.width*(1-cut),im.height,-w/2,
 g.setTransform(1,0,0,1,0,0)
 art.push(a);pics.push(a.toDataURL('image/webp',.9))}
 outfit();reset();home();$('info').addEventListener('close',()=>{if(!save.nick&&!$('info').open)profile()});if(!save.nick)profile()}
-const types=['Обычные','Редкие','Эпические','Легендарные'],tones=['#bfce9b','#67ed80','#ed73f4','#ffcb45'],rar=i=>i>=54?3:i>=52?2:i>=50?1:i<18?0:i<33?1:i<44?2:3,gate=[1,3,6,10],waves=f=>Math.min(50,5+5*f),reward=f=>200+100*f,rank=()=>1+Math.floor(save.total/600),trainingCost=n=>Math.round((300+100*n)*[1,1.25,1.6,2][tier(n+1)]*.52),price=i=>Math.max(0,trainingCost(save.stars[i])-save.credit[i])
+const types=['Обычные','Редкие','Эпические','Легендарные'],tones=['#bfce9b','#67ed80','#ed73f4','#ffcb45'],rar=i=>i>=54?3:i>=52?2:i>=50?1:i<18?0:i<33?1:i<44?2:3,gate=[1,3,6,10],waves=f=>Math.min(50,5+5*f),reward=f=>200+100*f,rank=()=>1+Math.floor(save.total/600),trainingCost=n=>Math.round((300+100*n)*[1,1.25,1.6,2][tier(n+1)]*(n<2?.56:.52)),price=i=>Math.max(0,trainingCost(save.stars[i])-save.credit[i])
 let tab=0,floor=save.floor,deadBoss=0,settled=true
 function validTeam(a){return Array.isArray(a)&&a.length===5&&new Set(a).size===5&&a.every(i=>save.open.includes(i)&&jobs[i])}
 let initial=validTeam(save.team)?save.team:save.open.slice(0,5)
