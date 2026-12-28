@@ -22,3 +22,18 @@ begin
 end $$;
 revoke all on function public.legion_allow_registration(text) from public, anon, authenticated;
 grant execute on function public.legion_allow_registration(text) to service_role;
+
+create or replace function public.legion_admin_players()
+returns table(player_id uuid,email text,nickname text,floor int,revision bigint)
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists(select 1 from public.legion_admins where user_id=auth.uid()) then
+    raise exception 'Administrator access required';
+  end if;
+  return query select s.user_id,
+    coalesce(u.raw_user_meta_data->>'legion_login', u.email)::text,
+    coalesce(s.payload->>'nick',''),
+    coalesce((s.payload->>'limit')::int,1),s.revision
+  from public.legion_saves s join auth.users u on u.id=s.user_id
+  order by coalesce(u.raw_user_meta_data->>'legion_login', u.email);
+end $$;
