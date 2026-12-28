@@ -40,6 +40,9 @@ begin
  select payload,revision into v_payload,v_rev from public.legion_saves where user_id=p_player for update;
  if not found then raise exception 'Player has no cloud save'; end if;
  if p_kind in ('coins','bucks','xp') then v_payload=jsonb_set(v_payload,array[p_kind],to_jsonb(coalesce((v_payload->>p_kind)::bigint,0)+p_amount),true); end if;
+ if p_kind='xp' then
+   v_payload=jsonb_set(v_payload,'{total}',to_jsonb(coalesce((v_payload->>'total')::bigint,0)+p_amount),true);
+ end if;
  if p_kind='hero' then
    v_open=coalesce(v_payload->'open','[]'::jsonb);
    if not v_open @> jsonb_build_array(p_hero) then v_payload=jsonb_set(v_payload,'{open}',v_open||jsonb_build_array(p_hero),true); end if;

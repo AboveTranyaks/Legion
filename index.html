@@ -1289,9 +1289,10 @@ let session,revision,dirty=false,busy=false,conflict=false,polling=false
 let base=structuredClone(save)
 const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)
 function rewardDelta(before,after){
-const {bucks,coins,xp,open,box,...rest}=before
-const {bucks:b,coins:c,xp:x,open:o,box:q,...other}=after
-if(canonical(rest)!==canonical(other)||b<bucks||c<coins||x<xp||
+const {bucks,coins,xp,total,open,box,...rest}=before
+const {bucks:b,coins:c,xp:x,total:z,open:o,box:q,...other}=after
+const gainedXP=x-xp,gainedTotal=z-total
+if(canonical(rest)!==canonical(other)||b<bucks||c<coins||gainedXP<0||gainedTotal<0||(gainedTotal!==0&&gainedTotal!==gainedXP)||
 canonical(o.slice(0,open.length))!==canonical(open)||canonical(q.slice(0,box.length))!==canonical(box))return null
 return {bucks:b-bucks,coins:c-coins,xp:x-xp,heroes:o.slice(open.length),boxes:q.slice(box.length)}
 }
