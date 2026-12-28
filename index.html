@@ -147,6 +147,17 @@ main section{background:#102432;gap:4px;font-size:clamp(10px,2.1cqw,15px)}
 #encounter{display:flex;gap:4px;background:#102432;padding:2px 6px 4px}
 #encounter span{flex:1;text-align:center;color:white;font:bold clamp(10px,2cqw,14px) system-ui;background:linear-gradient(90deg,var(--ink) var(--pct),#293946 var(--pct));border-radius:6px;line-height:1.5;text-shadow:0 1px 2px #111}
 </style>
+<style>
+#info:has(.tree){width:min(94vw,530px);max-height:92dvh;overflow:auto;background:linear-gradient(150deg,#193d45,#111e31)}
+.tree header{display:flex;align-items:center;justify-content:center;gap:10px;color:#ffd58a}
+.tree img{width:64px}.tree small{display:block;color:#bcd5d6;font-size:12px}
+.branch{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;background:linear-gradient(#527480,#527480) center/2px 100% no-repeat;padding:6px 0}
+.branch b{grid-column:span 2;justify-self:center;background:#274553;border:1px solid #527480;border-radius:15px;padding:2px 14px;font-size:12px}
+#info .branch button{margin:0;min-height:56px;font-size:13px;line-height:1.25;background:#244358;border:1px solid #749399;color:#eaffff}
+#info .branch button:disabled{opacity:.58}
+#info .branch button[aria-pressed=true]{opacity:1;border-color:#ffdc72;background:#65502b;color:#fff4bc;box-shadow:inset 0 0 14px #ffbc3433}
+.branch i{display:block;color:#ffc342;font:900 17px system-ui}.branch button:last-child i{color:#62faff}
+</style>
 <div id=mods></div><div id=encounter></div><canvas id=c width=1500 height=1890></canvas>
 <footer><span class=coinMini></span><span id=power></span><button id=go></button><button id=ice>❄ Буран</button><button id=boost></button></footer><div id=up></div><div id=tip></div></main>
 <script>
@@ -229,7 +240,7 @@ team.forEach((u,i)=>{
 if(!u)return
 u.haste=party.includes(50)?Math.max(0,...adjacent(i).map(j=>{
 let a=team[j];if(!a||party[a.k]!==50||a.stun>t||team===board&&slime[j]>t)return 0
-return .45+.06*(a.r-1)+.012*save.stars[50]+.04*(team===board?levels[a.k]:0)})):0
+return .45+.06*(a.r-1)+.012*save.stars[50]+.04*(team===board?levels[a.k]:0)+(team===board?supportBonus(50,a):0)})):0
 if(party[u.k]!==5){u.link=0;return}
 if(seen.has(i))return
 let group=[i];seen.add(i)
@@ -240,7 +251,7 @@ function eligible(a,ai){return a.h>0&&a.d>=0&&(a.ai===ai||a.d>=290)}
 function tickEffects(dt){
 for(let g of grenades)if(g.end<=t){
 let targets=en.filter(a=>eligible(a,g.ai)&&Math.hypot(a.x-g.a,a.y-g.b)<77).sort((a,b)=>Math.hypot(a.x-g.a,a.y-g.b)-Math.hypot(b.x-g.a,b.y-g.b))
-targets.slice(0,3).forEach((a,i)=>strike(a,g.d*(i?.65:1),g.lv,g.ai,g.id))
+targets.slice(0,g.extra?5:3).forEach((a,i)=>strike(a,g.d*(i?(g.shards?.95:.65):1),g.lv,g.ai,g.id))
 fields.push({...g,end:t+.28,type:'blast'})}
 grenades=grenades.filter(g=>g.end>t)
 fields=fields.filter(g=>g.end>t)
@@ -589,6 +600,13 @@ const skills=[
 function evolve(a){return unit((a.k+1+Math.floor(Math.random()*4))%5,a.r+1)}
 function attack(u,id,e,d,lv,ai,x,y){
 let n=u.n=(u.n||0)+1,team=ai?ally:board
+let [first,second,third,last]=ai?[]:save.talents[id],A=first===1,B=first===2
+if(second===1)d*=1.1
+if(third===(e.k===4?2:1))d*=e.k===4?1.22:1.14
+if(last===1&&u.r>=2)d*=1.2
+if(last===2&&n%4===0)d*=1.7
+if(id===5&&B&&u.link)d*=1.3
+if(id===52&&A&&u.r>1)d*=1.25
 d*=team.buff>t?1.15:1
 let others=en.filter(a=>a!==e&&a.h>0&&a.d>=0&&true&&(a.ai===ai||a.d>=290))
 let dist=a=>Math.hypot(a.x-e.x,a.y-e.y)
@@ -606,62 +624,62 @@ function stop(a,v){if(a.k===4)return;a.stop=Math.max(a.stop,v)}
 function slow(a,v){if(a.k===4)return;a.slow=Math.max(a.slow,v)}
 let mult=1
 switch(id){
-case 53:if(Math.random()<.14*resistance())for(let a of [e,...others.filter(b=>dist(b)<64).slice(0,2)])if(a.k!==4&&(!a.warped||Math.random()<.2)){a.d=25;a.warped=true;point(a);strike(a,d*.3,lv,ai,id)}break
-case 54:case 55:if(n%4===0)fields.push({type:id===54?'warp':'ice',a:e.x,b:e.y,end:t+(id===54?1.1:2.5)*resistance(),d,lv,ai,id});break
-case 58:near(120,2,a=>shoot(a,.45));break
-case 59:if(n%3===0){if(e.k===4)mult=2;else stop(e,.8)}break
-case 60:if(n%4===0)mult=3;break
-case 57:if(u.charge)near(75,3,a=>shoot(a,.45));break
-case 0:burn(e,.5,2);break
-case 1:slow(e,1.5);if(n%3===0)stop(e,.7);break
-case 2:burn(e,.45,3);break
-case 3:if(!(n%2))stop(e,.8);break
-case 4:near(130,2,a=>shoot(a,.4,e.x,e.y));break
-case 5:if(!(n%3)){push(e,35);if(e.k===4)mult=2}break
-case 6:others.slice(0,2).forEach(a=>shoot(a,.55));break
-case 7:if(e.h<e.max*.25)mult=3;break
-case 8:if(!(n%4))u.wait=.06;break
-case 9:if(e.k!==4)e.mark=t+2;break
-case 10:near(160,4,a=>shoot(a,.35));break
-case 11:if(!(n%3))mult=2.4;break
-case 12:{let hit={d:Math.min(739,e.d+(e.stop>0?0:e.v*.55)),ai:e.ai};point(hit);grenades.push({x,y,a:hit.x,b:hit.y,end:t+.62,d,lv,ai,id});return}
-case 13:near(55,99,a=>burn(a,.4,2));burn(e,.4,2);break
-case 14:mult=e.k===4?1.9:1.15;break
-case 15:if(!(n%4))mult+=Math.min(1.5,e.h*.08/d);break
-case 16:if(!(n%3))near(999,3,a=>shoot(a));break
-case 17:if(!(n%3)){stop(e,.6);near(70,99,a=>stop(a,.6))}break
-case 18:near(150,1,a=>{shoot(a,.8,e.x,e.y);slow(a,2)});break
-case 19:mult+=.04*(u.souls||0);break
-case 20:if(!(n%5))team.forEach(a=>{if(a)a.wait-=.15});break
-case 21:if(!(n%2)){if(e.slow>0)mult=2;slow(e,2)}break
-case 22:if(u.last!==e)mult=2;break
-case 23:if(!(n%5)){mult=3;stop(e,.4)}break
-case 24:if(!(n%4)){mult+=.8;near(100,99,a=>shoot(a,.8))}break
-case 25:u.heat=u.last===e?Math.min(6,u.heat+1):0;mult+=u.heat*.12;break
-case 26:if(e.skin===1&&e.k!==4)mult=2;if(e.armor>0)e.armor=Math.max(0,e.armor-2*d);break
-case 27:if(!(n%4)){push(e,25);near(65,99,a=>push(a,25))}break
-case 28:if(!(n%3))shoot([e,...others].sort((a,b)=>b.h-a.h)[0]);break
-case 29:if(!(n%2))near(120,2,a=>shoot(a,.85));break
-case 30:if(!(n%5)){stop(e,1);mult=2}break
-case 31:u.wait/=1+Math.min(.45,n*.03);break
-case 32:if(e.d>=290)mult=2;break
-case 33:if(!others.some(a=>dist(a)<=70))mult=1.6;break
-case 34:if(!(n%3))near(200,5,a=>shoot(a,.55));break
-case 35:if(e.h>.8*e.max)mult=1.8;break
-case 36:if(e.d<290)mult=1.45;break
-case 37:if(!(n%3))near(160,1,a=>shoot(a,1.2,e.x,e.y));break
-case 38:if(!(n%4))team.buff=t+2;break
-case 39:near(45,99,a=>{shoot(a);slow(a,1)});break
-case 40:if(!(n%6)){if(ai)aiMoney+=3;else money+=3}break
-case 41:if(!(n%4))mult=e.k===4?4:3;break
-case 42:if(e.stop>0||e.slow>0)mult=2;break
-case 43:if(!(n%2))near(85,99,a=>{shoot(a,.4);slow(a,1)});break
-case 44:if(!(n%3))burn(e,1.8,3);break
-case 45:if(!(n%4)){if(e.k!==4)e.mark=t+3;near(80,99,a=>{if(a.k!==4)a.mark=t+3})}break
-case 46:if(!(n%3)){mult+=.9;stop(e,.35);near(75,99,a=>{shoot(a,.9);stop(a,.35)})}break
-case 47:slow(e,1.2);near(110,2,a=>slow(a,1.2));break
-case 48:mult+=1-e.h/e.max;break
-case 49:if(!(n%5)){mult+=.65;others.slice(0,5).forEach(a=>shoot(a,.65))}break
+case 53:if(Math.random()< (A?.18:.14)*resistance())for(let a of [e,...others.filter(b=>dist(b)<64).slice(0,B?4:2)])if(a.k!==4&&(!a.warped||Math.random()<.2)){a.d=25;a.warped=true;point(a);strike(a,d*.3,lv,ai,id)}break
+case 54:case 55:if(n%(B?3:4)===0)fields.push({type:id===54?'warp':'ice',a:e.x,b:e.y,end:t+(id===54?(A?1.5:1.1):(A?3.2:2.5))*resistance(),d,lv,ai,id});break
+case 58:near(120,A?3:2,a=>shoot(a,B?.7:.45));break
+case 59:if(A)near(80,2,a=>burn(a,.22,2));if(B){for(let key of ['armor','guard'])if(e[key]>0)e[key]=Math.max(0,e[key]-1.5*d)}if(n%3===0){if(e.k===4)mult=2;else stop(e,.8)}break
+case 60:if(A&&e.k!==4&&!e.error404&&Math.random()<.06){e.error404=true;push(e,e.d)}if(n%4===0)mult=B?4:3;break
+case 57:if(u.charge)near(75,A?5:3,a=>shoot(a,B?.7:.45));break
+case 0:burn(e,B?1:.5,2);if(A)near(80,2,a=>burn(a,.24,2));break
+case 1:slow(e,1.5);if(n%3===0)stop(e,.7);if(A&&n%3===0)near(75,2,a=>stop(a,.45));if(B&&e.k!==4)e.frostBlast={d:d*.65,lv,ai,id};break
+case 2:burn(e,B?.8:.45,3);if(A)near(100,1,a=>burn(a,.35,3));break
+case 3:if(!(n%2)){stop(e,B?1.2:.8);if(A)near(95,1,a=>stop(a,.6))};break
+case 4:near(130,A?3:2,a=>shoot(a,B?.6:.4,e.x,e.y));break
+case 5:if(!(n%3)){push(e,35);if(A)near(100,3,a=>burn(a,.45,2));if(e.k===4)mult=2}break
+case 6:others.slice(0,A?3:2).forEach(a=>shoot(a,B?.75:.55));break
+case 7:if(e.h<e.max*(A?.35:.25))mult=B?4:3;break
+case 8:if(!(n%(A?3:4))){u.wait=.06;if(B)mult=2};break
+case 9:if(e.k!==4)e.mark=t+(A?4:2);if(B)near(95,1,a=>{if(a.k!==4)a.mark=t+2});break
+case 10:near(160,A?6:4,a=>shoot(a,B?.5:.35));break
+case 11:if(!(n%3)){mult=A?3.2:2.4;if(B)near(120,1,a=>shoot(a,.9))};break
+case 12:{let hit={d:Math.min(739,e.d+(e.stop>0?0:e.v*.55)),ai:e.ai};point(hit);grenades.push({x,y,a:hit.x,b:hit.y,end:t+.62,d,lv,ai,id,extra:A,shards:B});return}
+case 13:near(A?95:55,99,a=>burn(a,B?.6:.4,2));burn(e,B?.6:.4,2);break
+case 14:mult=e.k===4?(A?2.5:1.9):(B?1.45:1.15);break
+case 15:if(!(n%(A?3:4)))mult+=Math.min(B?2.5:1.5,e.h*.08/d);break
+case 16:if(!(n%3))near(999,A?4:3,a=>shoot(a,B?1.3:1));break
+case 17:if(!(n%3)){stop(e,B?.9:.6);near(A?115:70,99,a=>stop(a,B?.9:.6))}break
+case 18:near(150,A?2:1,a=>{shoot(a,B?1.2:.8,e.x,e.y);slow(a,2)});break
+case 19:if(B&&n<=3)mult=1.6;mult+=(A?.06:.04)*(u.souls||0);break
+case 20:if(!(n%(A?4:5)))team.forEach(a=>{if(a)a.wait-=B?.2:.15});break
+case 21:if(!(n%2)){if(e.slow>0)mult=A?2.6:2;slow(e,B?4:2)}break
+case 22:if(u.last!==e)mult=A?2.6:2;else if(B)mult=1.25;break
+case 23:if(!(n%(A?4:5))){mult=B?4:3;stop(e,.4)}break
+case 24:if(!(n%4)){mult+=.8;near(A?145:100,99,a=>shoot(a,B?1.2:.8))}break
+case 25:u.heat=u.last===e?Math.min(A?9:6,u.heat+1):0;mult+=u.heat*(B?.16:.12);break
+case 26:if(e.skin===1&&e.k!==4)mult=B?2.6:2;if(e.armor>0)e.armor=Math.max(0,e.armor-(A?4:2)*d);break
+case 27:if(!(n%4)){push(e,A?38:25);near(B?120:65,99,a=>push(a,A?38:25))}break
+case 28:if(!(n%(A?2:3)))shoot([e,...others].sort((a,b)=>b.h-a.h)[0],B?1.6:1);break
+case 29:if(!(n%2))near(120,A?3:2,a=>shoot(a,B?1.2:.85));break
+case 30:if(!(n%5)){stop(e,A?1.6:1);mult=B?3:2}break
+case 31:u.wait/=1+Math.min(A?.65:.45,n*(B?.06:.03));break
+case 32:if(e.d>=(A?180:290))mult=B?2.6:2;break
+case 33:if(!others.some(a=>dist(a)<=(A?40:70)))mult=B?2:1.6;break
+case 34:if(!(n%3))near(200,A?8:5,a=>shoot(a,B?.75:.55));break
+case 35:if(e.h>(A?.6:.8)*e.max)mult=B?2.5:1.8;break
+case 36:if(e.d<(A?440:290))mult=B?1.8:1.45;break
+case 37:if(!(n%3))near(160,A?2:1,a=>shoot(a,B?1.8:1.2,e.x,e.y));break
+case 38:if(!(n%(A?3:4)))team.buff=t+(B?3:2);break
+case 39:near(A?70:45,99,a=>{shoot(a);slow(a,B?2:1)});break
+case 40:if(!(n%(A?4:6))){if(ai)aiMoney+=3;else money+=B?5:3}break
+case 41:if(!(n%4))mult=e.k===4?(A?5.5:4):(B?4.5:3);break
+case 42:if(e.stop>0||e.slow>0||B&&e.mark>t)mult=A?2.6:2;break
+case 43:if(!(n%2))near(A?135:85,99,a=>{shoot(a,B?.65:.4);slow(a,1)});break
+case 44:if(!(n%(A?2:3)))burn(e,B?2.6:1.8,3);break
+case 45:if(!(n%(B?3:4))){if(e.k!==4)e.mark=t+3;near(A?140:80,99,a=>{if(a.k!==4)a.mark=t+3})}break
+case 46:if(!(n%3)){mult+=.9;stop(e,B?.6:.35);near(A?115:75,99,a=>{shoot(a,.9);stop(a,B?.6:.35)})}break
+case 47:slow(e,B?2:1.2);near(110,A?4:2,a=>slow(a,B?2:1.2));break
+case 48:mult+=(1-e.h/e.max)*(A?1.5:1);if(B&&e.h<.2*e.max)mult+=.8;break
+case 49:if(!(n%5)){mult+=.65;others.slice(0,A?7:5).forEach(a=>shoot(a,B?.95:.65))}break
 }
 shoot(e,mult);u.last=e
 if(id===19&&e.h<=0)u.souls=Math.min(15,(u.souls||0)+1)
@@ -738,15 +756,21 @@ for(let team of [ally,board])team.forEach((u,i)=>{
 if(!u||team===board&&slime[i]>t||u.stun>t||(u.wait-=dt)>0)return
 let ai=team===ally,[x,y]=pos(i,ai),id=party[u.k],lv=ai?Math.min(5,Math.floor(w/5)):levels[u.k]
 if(id===50)return
-if(id===51){if(u.paid){let income=18+5*(u.r-1)+4*lv+save.stars[id];if(ai)aiMoney+=income;else{money+=income;note('Старатель +'+income+' монет')}u.up=t+.8}u.paid=true;u.wait=10;return}
+if(id===51){if(u.paid){let income=18+5*(u.r-1)+4*lv+save.stars[id];if(ai)aiMoney+=income;else{income+=supportBonus(51,u);money+=income;note('Старатель +'+income+' монет')}u.up=t+.8}u.paid=true;u.wait=!ai&&save.talents[51][0]===2?8:10;return}
 let choices=id===53?en.filter(a=>eligible(a,ai)):null,e=choices?choices[Math.floor(Math.random()*choices.length)]:en.find(a=>eligible(a,ai));if(!e)return
 u.wait=(team===board&&en.some(a=>a.kindId===6&&a.k===4&&a.cast)?1/.7:1)/rateOf(id,lv)/(team===board?(tiles.includes(i)?1.05:1)*(good===2?1.08:bad===0?.94:1):1);u.fire=t;u.face=e.x<x?-1:1;u.angle=Math.atan2(e.y-y,Math.abs(e.x-x))
 let dmg=(team===board&&active==="gear"?1.05:1)*(team===board?(tiles.includes(i)?1.08:1)*(good===1?1.08:bad===2?.95:1):1)*damage(id,lv)*1.84**(u.r-1)
+if(!ai){if(save.talents[id][1]===2)u.wait/=1.1;if(id===52&&save.talents[id][0]===2&&u.r>1)u.wait/=1.2}
 let judge=Math.floor(t/(4-.1*Math.min(15,save.stars[id])))%3
+if(!ai&&id===56){if(judge===1&&save.talents[id][0]===1)u.wait/=1.25;if(judge===2&&save.talents[id][0]===2)dmg*=1.35}
 u.wait/=(u.it?1.15:1)*(!ai&&cap.until[6]>t?1.2:1)*(1+u.haste)*(u.link?1.18:1)*(id===56&&judge===1?1.8:1)*(u.charge>=4?1.24:1)
 dmg*=(u.it?1.2:1)*(!ai&&cap.until[7]>t?1.2:1)*(u.link?1.25+.04*(u.link-4):1)*(id===56&&judge===2?2:1)*(u.charge?1+Math.min(40,u.charge)*.05+Math.max(0,u.charge-40)*.01+(u.charge>=8?.4:0):1)
 u.cycle=u.wait;let [mx,my]=muzzle(x,y,u,id);mx=x+(mx-x)*growth(u);my=y+13+(my-y)*growth(u);attack(u,id,e,dmg,lv,team===ally,mx,my)
 })
+for(let e of en)if(e.h<=0&&e.frostBlast){
+ let {d,lv,ai,id}=e.frostBlast;delete e.frostBlast
+ for(let a of en)if(a.h>0&&eligible(a,ai)&&Math.hypot(a.x-e.x,a.y-e.y)<80)strike(a,d,lv,ai,id)
+}
 fx=fx.filter(f=>(f.time-=dt)>0)
 en=en.filter(e=>{if(e.h>0)return true;if(e.kindId===15&&e.k===4&&!e.reborn){e.reborn=true;e.h=e.max*.35;note("Лич воскрес!");return true}dust.push({...e,end:t+(e.k===4?.9:.55)});kills++;if(e.k===4)deadBoss++;if(e.ai)aiMoney+=e.k===4?110:14;else money+=Math.round((e.k===4?110:14)*(good===0?2:1));return false})
 if(!hp)finish('Поражение')
@@ -963,6 +987,7 @@ const prices=[100,200,400,700,1000],art=[],pics=[],party=[],kind=i=>[3,1,2,0,2,0
 let aiMoney,aiCost,timer,levels,save={bucks:10,coins:0,fund:0,gear:0,ice:0,tokens:0,day:0,days:0,xp:0,total:0,open:[0,1,2,3,4],team:[0,1,2,3,4],box:[],history:[],games:0,wins:0,quit:0,kills:0,bosses:0,floor:1,limit:1,clears:Array(20).fill(0),stars:Array(61).fill(0)}
 try{Object.assign(save,JSON.parse(localStorage.legionTower1||'{}'))}catch{}
 save.stars=Array.from({length:61},(_,i)=>save.stars[i]||0)
+save.talents=readTalents(save)
 jobs.forEach((v,i)=>{if(i===5)skills[i][1]+=' От четырёх Стражей бок о бок, без диагоналей, получают огненные шлемы, +25% урона и +18% скорости. Каждый следующий добавляет 4% урона.'
 if(i===6)skills[i][1]='Поражает три цели. Две дополнительные получают 55% урона.'
 if(i===12)skills[i][1]='Бросает гранату по дуге. Взрыв поражает до трёх врагов.'})
@@ -1141,6 +1166,7 @@ g.save();g.translate(34,90);g.scale(1+Math.min(10,v)*.02,1);g.translate(-34,-90)
 g.beginPath();g.moveTo(20,99);g.quadraticCurveTo(20,74,43,78);g.lineTo(55,93);g.lineTo(44,110);g.lineTo(23,108);g.closePath();g.fillStyle=metal;g.fill();g.strokeStyle='#251b22';g.lineWidth=4;g.stroke()
 for(let n=0;n<=tier;n++){g.strokeStyle='#512d27';g.lineWidth=3;g.beginPath();g.moveTo(29,88+n*6);g.lineTo(37,92+n*6);g.lineTo(45,88+n*6);g.stroke()}
 g.restore()}
+save.talents[i].forEach((choice,k)=>{if(choice){g.save();g.translate(22+k*17,122);g.rotate(Math.PI/4);g.fillStyle=choice===1?'#ffc342':'#62faff';g.strokeStyle='#272035';g.lineWidth=3;g.fillRect(-5,-5,10,10);g.strokeRect(-5,-5,10,10);g.restore()}})
 pics[i]=a.toDataURL('image/webp',.9)}
 const originals=[]
 function outfit(){
@@ -1305,7 +1331,112 @@ beep(260);setTimeout(()=>{if(panel.isConnected&&$('info').open)beep(660+q*110,.4
 }
 function swap(i,k){if(!save.open.includes(i)||party.includes(i)||!party.includes(k))return;let inherited=Math.max(save.stars[i],save.stars[k]-1);if(inherited>save.stars[i]){save.stars[i]=inherited;decorate(i)}party[party.indexOf(k)]=i;save.teams[save.slot]=party.slice();save.team=party.slice();persist();$('info').close();home()}
 function train(i){let p=price(i);if(save.xp<p||!save.open.includes(i))return;save.xp-=p;save.credit[i]=0;save.stars[i]++;decorate(i);persist();home();details(i);promotion([i])}
-function actions(i){
+function actions(i){return '<button onclick="talentTree('+i+')">✦ Таланты · '+save.talents[i].filter(Boolean).length+'/4</button><br>'+heroActions(i)}
+const specialties=[
+["Поджечь ещё 2 цели","Двойное горение"],
+["Заморозка соседей","Ледяной взрыв при гибели"],
+["Яд ещё на 1 цель","Яд 80% урона"],
+["Сеть на 2 цели","Сеть на 1,2 с"],
+["Цепь на 3 соседей","Разряд 60%"],
+["Огненный щит при толчке","В строю +30% урона"],
+["Четвёртая цель","Боковые стрелы 75%"],
+["Казнь при 35%","Казнь ×4"],
+["Дуплет каждый 3-й","Дуплет с уроном ×2"],
+["Метка на 4 с","Метка соседу"],
+["Картечь на 6 соседей","Картечь 50%"],
+["Залп ×3,2","Залп задевает соседа"],
+["Взрыв на 5 целей","Осколки 95%"],
+["Радиус огня 95","Горение 60% всем"],
+["Ракета по боссу ×2,5","По мобам ×1,45"],
+["Проклятие каждый 3-й","Предел бонуса ×2,5"],
+["Залп на 4 соседей","Залп 130%"],
+["Корни радиусом 115","Корни на 0,9 с"],
+["Вторая молния","Молния 120%"],
+["6% за душу","Первые 3 удара ×1,6"],
+["Молитва каждый 4-й","Ускорение на 0,2 с"],
+["По замедленным ×2,6","Замедление на 4 с"],
+["Первая атака ×2,6","Повторная атака ×1,25"],
+["Импульс каждый 4-й","Импульс ×4"],
+["Бомба радиусом 145","Осколки 120%"],
+["До 9 зарядов жара","16% за заряд"],
+["Двойной пробой щита","Тяжёлые мобы ×2,6"],
+["Отброс на 38","Гравитация радиусом 120"],
+["Дрон каждый 2-й","Дрон 160%"],
+["Взмах по 3 соседям","Взмах 120%"],
+["Оглушение на 1,6 с","Удар монаха ×3"],
+["Предел ярости 65%","Разгон 6% за удар"],
+["Натиск со 180 шагов","За перекрёстком ×2,6"],
+["Дуэль от 40 шагов","Дуэль ×2"],
+["Веер на 8 соседей","Веер 75%"],
+["Засада от 60% ХП","Засада ×2,5"],
+["Бонус до 440 шагов","Разведка ×1,8"],
+["Рикошет в 2 цели","Рикошет 180%"],
+["Приказ каждый 3-й","Приказ на 3 с"],
+["Залп радиусом 70","Замедление на 2 с"],
+["Доставка каждый 4-й","5 монет за доставку"],
+["Боссу ×5,5","Мобам ×4,5"],
+["Контроль ×2,6","Двойной урон по метке"],
+["Ритм радиусом 135","Волна 65%"],
+["Жар каждый 2-й","Горение 260%"],
+["Поиск радиусом 140","Поиск каждый 3-й"],
+["Волна радиусом 115","Шок на 0,6 с"],
+["Пена на 4 соседей","Пена на 2 с"],
+["Бонус ран ×1,5","Добивание ниже 20% +80%"],
+["Соло на 7 соседей","Эхо 95%"],
+["Рупор +10 п.п.","Ещё 5 п.п. за ранг"],
+["Доход +10 монет","Добыча каждые 8 с"],
+["После слияния +25% урона","После слияния +20% скорости"],
+["Шанс переноса 18%","Перенос 4 соседей"],
+["Воронка на 1,5 с","Воронка каждый 3-й"],
+["Шторм на 3,2 с","Шторм каждый 3-й"],
+["Скоростной режим ещё +25%","Критический режим +35% урона"],
+["Разряд на 5 соседей","Разряд 70%"],
+["Двоичная молния на 3 соседей","Перегрузка цепи 70%"],
+["Вирус на 2 соседей","Взлом щита на 150% удара"],
+["404 · 6% вернуть моба","Уязвимость ×4"]
+]
+function readTalents(p){
+ return jobs.map((_,i)=>[5,10,15,20].map((level,k)=>{
+  let pick=p.talents?.[i]?.[k]
+  return p.open.includes(i)&&p.stars[i]+1>=level&&[1,2].includes(pick)?pick:0
+ }))
+}
+function supportBonus(i,u){
+ let [a,b,c,d]=save.talents[i]
+ let bonus=(a===1?10:a===2&&i===50?5*(u.r-1):0)
+ bonus+=b===1?5:b===2&&u.r>=2?9:0
+ bonus+=c===1&&phase==='waves'?8:c===2&&phase==='boss'?16:0
+ bonus+=d===1?9:d===2?Math.min(20,4*u.r):0
+ return i===50?bonus/100:bonus
+}
+function talentTree(i){
+ let picks=save.talents[i],level=save.stars[i]+1,owned=save.open.includes(i),support=i===50||i===51
+ let rows=support?[['+5 всегда','+9 с ранга 2'],['+8 на волнах','+16 на боссах'],['+9 всегда','+4 за ранг, до 20']]:
+ [['Урон +10%','Темп стрельбы +10%'],['По мобам +14%','По боссам +22%'],['С ранга 2 урон +20%','Каждая 4-я атака +70%']]
+ let html='<div class="tree"><header>'+portrait(i)+'<div><strong>'+jobs[i]+' · Ур. '+level+'</strong><small>Таланты · '+picks.filter(Boolean).length+' из 4</small></div></header><small>Один выбор на каждом уровне для всех отрядов.</small>'
+ if(support)html+='<small>'+(i===50?'Бонусы к ускорению соседей в процентных пунктах':'Бонусы в монетах за каждую добычу')+'</small>'
+ ;[specialties[i],...rows].forEach((pair,k)=>{
+  let need=(k+1)*5,locked=!owned||level<need
+  html+='<div class="branch"><b>'+(locked?'🔒 ':picks[k]?'✓ ':'')+'Ур. '+need+'</b>'+pair.map((label,j)=>{
+   let on=picks[k]===j+1
+   return '<button aria-pressed="'+on+'" '+(locked||picks[k]?'disabled':'')+' onclick="chooseTalent('+i+','+k+','+(j+1)+')"><i>'+(on?'✓':(j?['◈','»','♛','✷']:['✦','⚔','◎','▲'])[k])+'</i>'+label+'</button>'
+  }).join('')+'</div>'
+ })
+ popup(html+'<small>Золото · '+save.coins+'</small><button onclick="details('+i+')">Характеристики</button><button '+(!picks.some(Boolean)||save.coins<500?'disabled':'')+' onclick="chooseTalent('+i+',-1)">Сброс · 500 золота</button></div>')
+}
+function chooseTalent(i,k,value){
+ let picks=save.talents[i]
+ if(mode!=='menu'||!picks||!save.open.includes(i))return
+ if(k===-1){
+  if(!picks.some(Boolean)||save.coins<500||!confirm('Сбросить все таланты героя «'+jobs[i]+'» за 500 золота?'))return
+  save.coins-=500;picks.fill(0)
+ }else{
+  if(![0,1,2,3].includes(k)||![1,2].includes(value)||picks[k]||save.stars[i]+1<(k+1)*5)return
+  picks[k]=value
+ }
+ persist();decorate(i);home();talentTree(i)
+}
+function heroActions(i){
 if(!save.open.includes(i))return '<p>Выпадает из сундуков с уровня игрока '+gate[rar(i)]+'</p>'
 return (save.credit[i]?'<p>Личный опыт '+save.credit[i]+' уже учтён</p>':'')+'<button class=gold onclick="train('+i+')" '+(save.xp<price(i)?'disabled':'')+'>Улучшить · '+price(i)+' опыта</button><p>'+(i===50||i===51?'Усиление указано в описании навыка.':'За уровень +12% базового урона и +4% базовой скорости.')+'</p>'+(party.includes(i)?'<p>✓ В отряде</p>':'<p>Кого заменить в отряде №'+(save.slot+1)+'?</p>'+party.map(k=>'<button onclick="swap('+i+','+k+')">'+jobs[k]+'</button>').join(''))
 }
@@ -1330,6 +1461,7 @@ let stage=f=>num(f,20)&&f>0
 if(!p||!Object.keys(save).every(k=>typeof save[k]!=='number'||num(p[k]))||!stage(p.floor)||!stage(p.limit)||p.floor>p.limit||!num(p.slot,4)
 ||!arr(p.open,i=>num(i,60))||!arr(p.teams,team,5)||!team(p.team)||!arr(p.stars,x=>num(x,10000),61)||!arr(p.credit,x=>num(x,10000000),61)||!arr(p.clears,x=>num(x),20)
 ||!arr(p.box,b=>num(b,3)||stage(b.f)&&num(b.q,3)&&(!b.training||num(b.training,1000000)&&p.open.includes(b.student)))||!arr(p.history,h=>stage(h.f)&&num(h.w,105)&&['Победа','Поражение','Выход','Выход из боя'].includes(h.result)))throw Error('Проверьте файл сохранения.')
+p.talents=readTalents(p)
 p.commander=validKit(p.commander);return Object.fromEntries(Object.keys(save).map(k=>[k,p[k]]))
 }
 function transferPanel(){
