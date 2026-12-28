@@ -28,6 +28,14 @@ Deno.serve(async (req) => {
   if (!loginPattern.test(login)) return respond(400, 'Логин: 3–20 букв, цифр или символов _.')
   if (password.length < 8 || password.length > 72) return respond(400, 'Пароль: от 8 до 72 символов.')
 
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    req.headers.get('cf-connecting-ip') || 'unknown'
+  const ipDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip))
+  const ipHash = Array.from(new Uint8Array(ipDigest), b => b.toString(16).padStart(2, '0')).join('')
+  const { data: allowed, error: limitError } = await admin.rpc('legion_allow_registration', { p_client_hash: ipHash })
+  if (limitError) return respond(503, 'Регистрация временно недоступна.')
+  if (!allowed) return respond(429, 'Слишком много попыток регистрации. Повторите через час.')
+
   const bytes = new TextEncoder().encode('legion-login:' + login)
   const digest = await crypto.subtle.digest('SHA-256', bytes)
   const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')

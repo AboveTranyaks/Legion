@@ -22,7 +22,7 @@
 
 Облачный прогресс доступен через профиль командира. Новые игроки регистрируются по логину и паролю. Существующие аккаунты с почтой входят через кнопку «У меня аккаунт с почтой». Логин хранится во внутреннем адресе Supabase; игроку этот адрес знать не нужно. Без почты восстановление забытого пароля недоступно.
 
-Регистрацию обслуживает Edge Function `supabase/functions/legion-register/index.ts`. Она создаёт подтверждённую учётную запись на сервере, не меняя настройки подтверждения почты в Supabase. Для установки через панель Supabase откройте Edge Functions → Deploy a new function → Via Editor, назовите функцию `legion-register`, вставьте содержимое файла и выключите Verify JWT. Затем нажмите Deploy. Через CLI: `supabase functions deploy legion-register --project-ref hquasxsohfcotxcumoeq`; параметр `verify_jwt = false` задан в `supabase/config.toml`. Секретный ключ остаётся только на стороне Supabase и не должен попадать в GitHub Pages.
+Регистрацию обслуживает Edge Function `supabase/functions/legion-register/index.ts`. Она создаёт подтверждённую учётную запись на сервере, не меняя настройки подтверждения почты в Supabase. Перед развёртыванием выполните `supabase/registration.sql` в SQL Editor: он ограничивает регистрацию до пяти попыток в час с одного адреса. Для установки через панель Supabase откройте Edge Functions → Deploy a new function → Via Editor, назовите функцию `legion-register`, вставьте содержимое файла и выключите Verify JWT. Затем нажмите Deploy. Через CLI: `supabase functions deploy legion-register --project-ref hquasxsohfcotxcumoeq`; параметр `verify_jwt = false` задан в `supabase/config.toml`. Секретный ключ остаётся только на стороне Supabase и не должен попадать в GitHub Pages.
 
 ## Два портала
 
