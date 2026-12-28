@@ -139,7 +139,15 @@ main section{font-size:clamp(10px,2.25cqw,16px);padding:0 1cqw}
 .ars{padding:12px;background:#193833;border:2px solid #efb64f;border-radius:14px}.ars summary{font-weight:900;color:#ffd378;cursor:pointer;padding:9px}.ars>div{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:10px 0}.ars article{background:#315c51;border-radius:10px;padding:10px;display:grid;align-content:space-between;font-size:clamp(12px,2.4vw,16px)}.ars p{font-size:.9em;color:#d9ece3}.ars button{padding:9px}.ars .avatar{display:inline-block;width:52px;height:52px;vertical-align:middle}main header #cast0,main header #cast1{background:#654124;border:1px solid #ffcb60;font-size:clamp(12px,2cqw,18px);min-width:40px;padding:3px}
 </style><div id=home><div id=bar></div><div id=roster></div></div><dialog id=info></dialog><dialog id=sector><h2 id=sectorTitle></h2><p id=sectorPair></p><div class=dial><div id=modWheel></div></div><div id=outcome></div><button id=spinMods class=gold></button></dialog><main hidden><header><button id=cast0></button><button id=cast1></button><button onclick="fullscreen()" aria-label="Полный экран">⛶</button><button id=back>Отряд</button><button id=sound>Звук ✓</button><button id=rate>×1</button><button id=pause>Ⅱ</button></header>
 <section><span id=life></span><button id=combatData onclick="inspectFight()"></button><span id=wave></span></section>
-<div id=mods></div><canvas id=c width=1500 height=1890></canvas>
+<style>
+main section{background:#102432;gap:4px;font-size:clamp(10px,2.1cqw,15px)}
+#wave{color:#ffe6a5;white-space:nowrap}
+#combatData{border:1px solid #487078;background:#193842;border-radius:9px;min-width:0;white-space:nowrap}
+#combatData span:nth-of-type(2){color:#83f5e5}
+#encounter{display:flex;gap:4px;background:#102432;padding:2px 6px 4px}
+#encounter span{flex:1;text-align:center;color:white;font:bold clamp(10px,2cqw,14px) system-ui;background:linear-gradient(90deg,var(--ink) var(--pct),#293946 var(--pct));border-radius:6px;line-height:1.5;text-shadow:0 1px 2px #111}
+</style>
+<div id=mods></div><div id=encounter></div><canvas id=c width=1500 height=1890></canvas>
 <footer><span class=coinMini></span><span id=power></span><button id=go></button><button id=ice>❄ Буран</button><button id=boost></button></footer><div id=up></div><div id=tip></div></main>
 <script>
 const $=id=>document.getElementById(id),ctx=c.getContext('2d'),C=ctx,colors=['#fa995c','#79dafa','#ffd057','#ec6568','#96e19a'],names=['Громобор · оглушение','Фрейя · замедление','Болт · очередь','Пирон · взрыв','Валькирия · снайпер'],route=[[0,37],[455,37],[455,315],[45,315],[45,593],[500,593]]
@@ -302,7 +310,13 @@ impacts=impacts.filter(m=>t-m.time<.34)
 for(let m of impacts){let p=(t-m.time)/.34,r=(m.id===12?30:14)*p
 C.save();C.translate(m.x,m.y);C.scale(1/ratio,1);C.globalAlpha=1-p
 let tint=[1,55].includes(m.id)?'#60efff':m.id===2?'#aaff42':'#ff8626'
-for(let i=0;i<9;i++){C.rotate(2.4);dot(r*(.55+i*.06),0,1+3*(1-p),i%2?tint:'#ffefac')}
+C.globalCompositeOperation='lighter'
+if(m.id===12||m.id===14){C.strokeStyle='#ffc365';C.lineWidth=4*(1-p);C.beginPath();C.arc(0,0,r,0,Math.PI*2);C.stroke()}
+for(let i=0;i<9;i++){
+ C.rotate(2.4);let x=r*(.55+i*.06)
+ if(m.id===1||m.id===55){C.fillStyle=i%2?tint:'#dffaff';C.beginPath();C.moveTo(x,-2);C.lineTo(x+8,0);C.lineTo(x,2);C.fill()}
+ else dot(x,0,1+3*(1-p),i%2?tint:'#ffefac')
+}
 dot(0,0,7*(1-p),'#fff4c4');C.restore()}
 let count=new Map()
 for(let m of events.slice(0,22)){let age=t-m.time;if(age>.72)continue
@@ -318,6 +332,12 @@ popup(report());$('info').addEventListener('close',()=>{if(resume&&mode==='pause
 }
 function updateScores(){
 if(!scores||mode==='menu')return
+const bars=en.filter(e=>e.k===4&&e.h>0).map(e=>{
+let pct=Math.ceil(100*e.h/e.max)
+return '<span style="--ink:#ab3939;--pct:'+pct+'%">'+(e.ai?'ИИ':'Вы')+' · '+worlds[e.kindId-1][1]+' '+pct+'%</span>'
+})
+const hud=bars.join('')||'<span style="--ink:#29665e;--pct:'+100*w/waves(floor)+'%">'+worlds[floor-1][0]+(floor>1?'　·　◆ Броня　✚ Лечение　» Разведка':'')+'</span>'
+if($('encounter').dataset.last!==hud){$('encounter').innerHTML=hud;$('encounter').dataset.last=hud}
 let dps=board.reduce((sum,u)=>{if(!u)return sum;let id=party[u.k],l=levels[u.k];return sum+damage(id,l)*rateOf(id,l)*1.84**(u.r-1)},0)
 $('combatData').innerHTML=face(save.avatar)+'<span>Сила '+Math.round(dps)+'</span><span>Вы '+total(0).toLocaleString('ru-RU')+'</span><span>ИИ '+total(1).toLocaleString('ru-RU')+'</span> ▥'
 }
@@ -340,6 +360,12 @@ left=Math.min(22,8+w);next=.6;money+=w>1?45:0;aiMoney+=w>1?45:0
 function enemyPower(k){return (bad===3?1.07:1)*80*(1+.12*(floor-1))*(1+.04*(floor-1))*(1+.006*(floor-1))*1.157**Math.min(w-1,19)*(1+Math.max(0,w-20)*.016)*[1,.83,1.28,1.1,7.3][k]}
 function makeEnemy(k,ai,d=0,power=enemyPower(k)){
 let a={kindId:k===4?bossId(ai):floor,skin:k===2||k===3?1:0,ai,k,max:power,h:power,d,v:(good===3?.94:bad===1?1.06:1)*[55,75,44,61,36][k]*(1+.006*Math.min(w-1,35)),slow:0,stop:0}
+if(k!==4&&floor>=2&&left%6===2){
+ a.role=1+(w+floor+Math.floor(left/6))%3
+ if(a.role===1)a.guard=power*.2
+ if(a.role===2)a.healAt=t+2
+ if(a.role===3){a.v*=1.18;a.h=a.max=power*.83}
+}
 point(a);en.push(a);return a}
 function phaseTick(){
 if(phase==='countdown'&&t>=bossDue){phase='boss';makeEnemy(4,false);makeEnemy(4,true);note(pairTitle())}
@@ -567,7 +593,12 @@ d*=team.buff>t?1.15:1
 let others=en.filter(a=>a!==e&&a.h>0&&a.d>=0&&true&&(a.ai===ai||a.d>=290))
 let dist=a=>Math.hypot(a.x-e.x,a.y-e.y)
 others.sort((a,b)=>dist(a)-dist(b))
-function shoot(a,m=1,xx=x,yy=y){strike(a,d*m,lv,ai,id);fx.push({x:xx,y:yy,a:a.x,b:a.y,id,time:.34})}
+function shoot(a,m=1,xx=x,yy=y){
+ let before=a.h
+ strike(a,d*m,lv,ai,id)
+ if(m>=2&&a.h<before)a.criticalUntil=t+.26
+ fx.push({x:xx,y:yy,a:a.x,b:a.y,id,time:.34})
+}
 function near(radius,count,fn){others.filter(a=>dist(a)<=radius).slice(0,count).forEach(a=>fn(a))}
 function burn(a,m,duration){if(a.k===4)return;(a.dots??=[]).push({left:duration,power:d*m/duration,lv,ai,id})}
 function push(a,r){if(a.k!==4){a.d=Math.max(0,a.d-r);point(a)}}
@@ -675,6 +706,7 @@ function point(e){e.x=65+Math.max(0,e.d-290)*418/449;e.y=315+(e.ai?-1:1)*Math.ma
 function pos(i,ai){return [148+i%4*74,(ai?66:384)+60*Math.floor(i/4)]}
 function resistance(){let gap=floor-1-party.reduce((n,i)=>n+save.stars[i],0)/5;return Math.max(.055,Math.pow(.032,Math.max(0,gap)**1.12))}
 function strike(e,d,l,ai,id){d*=resistance();
+if(e.guard>0){let absorbed=Math.min(e.guard,d);e.guard-=absorbed;d-=absorbed}
 if(e.k===4){
 if(e.kindId===4&&((e.hits=(e.hits||0)+1)%4===0))return
 if(e.parry>0){e.parry--;return}
@@ -692,6 +724,11 @@ if(j<0||ally.filter(Boolean).length>9){for(let i=0;i<16;i++){let p=ally.findInde
 j=ally.indexOf(null);if(j>=0&&aiMoney>=aiCost){ally[j]=unit(Math.floor(Math.random()*5));aiMoney-=aiCost;aiCost+=10}}
 if(phase==='waves'&&left&&next<=0){left--;let k=(left+w)%4;for(let ai of [true,false])makeEnemy(k,ai);next=Math.max(.56,1.12-w*.03)}
 for(let e of en){
+if(e.role===2&&e.h>0&&t>=e.healAt){
+ e.healAt=t+3
+ let target=en.find(a=>a!==e&&a.ai===e.ai&&a.k!==4&&a.h>0&&a.h<a.max&&Math.abs(a.d-e.d)<95)
+ if(target){target.h=Math.min(target.max,target.h+target.max*.08);target.healed=t+.55}
+}
 if(e.k===4&&e.d>=0){
 cast(e,dt);if(!e.ai)extraBoss(e)}
 if(e.dots){for(let z of e.dots){strike(e,z.power*Math.min(dt,z.left),z.lv,z.ai,z.id);z.left-=dt}e.dots=e.dots.filter(z=>z.left>0);if(e.h<=0)continue}
@@ -866,15 +903,38 @@ else for(let j=0;j<6;j++){let theta=j*1.047+q*4;dot(Math.cos(theta)*size*.58,Mat
 C.restore()
 }
 
+function paintArena(){
+ C.save()
+ if(floor===1)terrain()
+ else tile(C,arena,floor-1,4,0,0,500,630)
+ rect(0,0,500,630,'#10213438',0)
+ for(let [width,color] of [[67,'#17192c70'],[62,'#453933'],[58,'#f8db9d'],[52,'#394452'],[44,'#495462']]){
+  C.beginPath();C.moveTo(65,0);C.lineTo(65,630);C.moveTo(65,315);C.lineTo(500,315)
+  C.strokeStyle=color;C.lineWidth=width;C.stroke()
+ }
+ for(let y=48;y<580;y+=26)if(Math.abs(y-315)>36)rect(63,y,4,13,'#fff1cb99',1)
+ for(let x=105;x<460;x+=32)rect(x,313,17,4,'#fff1cb99',1)
+ for(let x of [55,67,79]){
+  C.beginPath();C.moveTo(x-5,306);C.lineTo(x+2,315);C.lineTo(x-5,324)
+  C.lineWidth=4;C.strokeStyle='#ffd576';C.stroke()
+ }
+ C.restore()
+}
 let ratio=1;function draw(){ratio=c.clientWidth*1.26/c.clientHeight||1;
-terrain()
+paintArena()
 portal(25);portal(605);showCap()
 
 for(let ai of [true,false]){
 let y=ai?36:354;rect(103,y-7,312,258,'#60342895',13);rect(105,y-7,308,254,'#9b523a',10);for(let z of [y-7,y+239])for(let j=0;j<12;j++){rect(109+j*25,z,25,8,j%2?'#fff1c8':'#d34a39',2);rect(109+j*25,z,25,2,'#ffffff65',1)}
 for(let i=0;i<16;i++){let [x,b]=pos(i,ai),u=(ai?ally:board)[i]
-rect(x-37,b-30,74,60,!ai&&(drag?.i===i||same(drag?.u,u))?'#00ffeb':'#c88746',4)
-rect(x-36,b-29,72,57,!ai&&tiles.includes(i)?'#95ea8a':(i+Math.floor(i/4))%2?'#ffe7ae':'#ffcf83',4)
+let boost=!ai&&tiles.includes(i),selected=!ai&&(drag?.i===i||same(drag?.u,u))
+rect(x-37,b-30,74,60,selected?'#00ffeb':boost?'#26744a':'#51352e',7)
+rect(x-35,b-28,70,56,boost?'#48a770':'#a96d47',6)
+let glaze=C.createLinearGradient(x,b-28,x,b+25)
+glaze.addColorStop(0,boost?'#caffaf':'#fff2c9')
+glaze.addColorStop(1,boost?'#73db8b':(i+Math.floor(i/4))%2?'#eab878':'#ffd491')
+rect(x-35,b-28,70,52,glaze,6)
+rect(x-30,b-27,60,2,'#ffffff91',1)
 if(!ai&&tiles.includes(i))txt('↑',x-21,b-8,19,'#12622b')
 }links(ai?ally:board,ai);for(let i=0;i<16;i++){let [x,b]=pos(i,ai),u=(ai?ally:board)[i];if(!ai&&drag?.i===i)continue
 if(u){hero(x,b,u,i);if(u.stun>t){dot(x,b,24,'#ff440078');txt('🔥',x,b,20)}}else txt('+',x,b+6,21,'#ffffff2e')}
@@ -882,9 +942,12 @@ if(u){hero(x,b,u,i);if(u.stun>t){dot(x,b,24,'#ff440078');txt('🔥',x,b,20)}}els
 rect(465,284,30,62,'#263543');for(let j=0;j<3;j++)rect(470+j*8,289,4,52,'#d7c19a')
 for(let e of [...en,...dust]){
 let boss=e.k===4,n=e.skin,sz=boss?61:39;enemyActor(e,boss,n,sz);if(e.end)continue
+if(e.criticalUntil>t)txt('КРИТ!',e.x+15,e.y+19,13,'#ffe458')
 if(e.armor>0||e.rage>t||e.flash>t){C.beginPath();C.arc(e.x,e.y,31,0,7);C.strokeStyle=e.armor>0?'#64eeff':'#ff6119';C.lineWidth=4;C.stroke()}
 if(e.mark>t)txt('✪',e.x,e.y-12,16,'#ffe334');if(e.dots?.length)dot(e.x+11,e.y-8,4,'#ff7624');if(e.stop>0)dot(e.x,e.y,sz*.48,'#70ddff7a')
 let y=Math.max(2,e.y-sz*.63-5),x=e.x-sz*.42
+if(e.healed>t)txt('✚',e.x+17,e.y-10,18,'#83ff94')
+if(e.role&&(e.role!==1||e.guard>0)){dot(x-6,y+3,8,'#132333');txt(['','◆','✚','»'][e.role],x-6,y+7,12,['','#83dbff','#83ff94','#ffcf67'][e.role])}
 rect(x,y,sz*.84,6,'#251a25',2);rect(x+1,y+1,(sz*.84-2)*e.h/e.max,4,'#ff5344',1)}
 for(let f of fx)animateShot(C,f.id,f.x,f.y,f.a,f.b,1-f.time/.34)
 showEffects();combatText();drawTactics();if(mode!=='play'){
