@@ -6,7 +6,7 @@ create table if not exists public.legion_grant_log (
  id bigint generated always as identity primary key,
  admin_id uuid not null references auth.users(id),
  player_id uuid not null references auth.users(id),
- kind text not null check (kind in ('chest','coins','bucks','hero')),
+ kind text not null check (kind in ('chest','coins','bucks','xp','hero')),
  amount integer,
  hero_id integer,
  chest_rarity integer,
@@ -14,6 +14,10 @@ create table if not exists public.legion_grant_log (
 );
 alter table public.legion_grant_log enable row level security;
 revoke all on public.legion_grant_log from public, anon, authenticated;
+do $$ begin
+  alter table public.legion_grant_log drop constraint if exists legion_grant_log_kind_check;
+  alter table public.legion_grant_log add constraint legion_grant_log_kind_check check (kind in ('chest','coins','bucks','xp','hero'));
+exception when duplicate_object then null; end $$;
 
 create or replace function public.legion_admin_players()
 returns table(player_id uuid,email text,nickname text,floor int,revision bigint)
@@ -29,13 +33,13 @@ returns bigint language plpgsql security definer set search_path = '' as $$
 declare v_payload jsonb;v_rev bigint;v_id bigint;v_open jsonb;v_boxes jsonb;
 begin
  if not exists(select 1 from public.legion_admins where user_id=auth.uid()) then raise exception 'Administrator access required'; end if;
- if p_kind not in ('coins','bucks','hero','chest') then raise exception 'Unknown reward'; end if;
- if p_kind in ('coins','bucks') and (p_amount is null or p_amount<1 or p_amount>1000000) then raise exception 'Invalid amount'; end if;
+ if p_kind not in ('coins','bucks','xp','hero','chest') then raise exception 'Unknown reward'; end if;
+ if p_kind in ('coins','bucks','xp') and (p_amount is null or p_amount<1 or p_amount>1000000) then raise exception 'Invalid amount'; end if;
  if p_kind='hero' and (p_hero is null or p_hero<0 or p_hero>60) then raise exception 'Invalid hero'; end if;
  if p_kind='chest' and (p_amount is null or p_amount<1 or p_amount>20 or p_rarity is null or p_rarity<0 or p_rarity>3) then raise exception 'Invalid chest'; end if;
  select payload,revision into v_payload,v_rev from public.legion_saves where user_id=p_player for update;
  if not found then raise exception 'Player has no cloud save'; end if;
- if p_kind in ('coins','bucks') then v_payload=jsonb_set(v_payload,array[p_kind],to_jsonb(coalesce((v_payload->>p_kind)::bigint,0)+p_amount),true); end if;
+ if p_kind in ('coins','bucks','xp') then v_payload=jsonb_set(v_payload,array[p_kind],to_jsonb(coalesce((v_payload->>p_kind)::bigint,0)+p_amount),true); end if;
  if p_kind='hero' then
    v_open=coalesce(v_payload->'open','[]'::jsonb);
    if not v_open @> jsonb_build_array(p_hero) then v_payload=jsonb_set(v_payload,'{open}',v_open||jsonb_build_array(p_hero),true); end if;
