@@ -605,6 +605,7 @@ const weaponTips=[[153,77],[151,77],[151,85],[147,91],[150,87],[145,96],[145,87]
 [145,96],[145,94],[144,93],[145,95],[144,97],[145,96],[146,98],[146,96],
 [144,98],[143,96],[146,91],[130,103],[148,100],[146,83],[145,67],[145,105],[147,100],[146,115]]
 weaponTips.push([134,77],[142,78],[128,71])
+weaponTips.splice(52,6,[145,68],[145,87],[134,55],[143,72],[160,81],[151,110])
 function animationProfile(id){
 if(id>=58)return {tempo:[2.2,3.2,1.7][id-58],phase:id,kick:[3,2,4][id-58],head:.14,arm:.1,magic:id===60,heavy:id===58,bow:id===59,tech:id}
 return {tempo:1.6+id*.031,phase:id*1.713,kick:1.4+(id*7%11)*.19,head:.025+(id%7)*.006,arm:.055+(id%9)*.009,
@@ -618,147 +619,108 @@ const aim = support ? 0 : Math.max(-.63,Math.min(.63,u.angle||0))
 const recoil = f*f*(3-2*f)
 return {f:recoil,load:support?0:load,idle,spec,age,aim,stage:Math.min(3,Math.floor((u.r-1)/2))}
 }
-const uniforms='dc4429 3b9add 85ad33 9c5428 e59c21 537abb 408451 66458c 9d5939 bf8834 b03932 3254ae de3038 ff7317 5e822e 97348c 4066c4 4d963a 9b5b30 6a3aa1 e1aa22 b445aa 59879b 943938 a45c2d e38b23 947348 4776ac 3b908d ba3934 c48223 5b8bad 416ab0 b75034 ce9137 535b38 485779 536052 b93725 66515c df4963 3767af 414555 844ebc efe4bc 956333 266e9e e63529 2e9a97 8446ad 558468 96632d c33653 9f56e6 86ac32 17b4d6 b63532 557daa 00b9db 82c72e b85bf5'.split(' ')
+const paintedFrames=new Map(),costumes=[]
+function prepareCostume(head,id){
+ const pixels=head.getContext('2d').getImageData(0,0,176,176).data
+ let left=176,right=0,top=176,bottom=0
+ for(let j=0;j<176;j++)for(let i=0;i<176;i++){
+  if(pixels[(j*176+i)*4+3]<65)continue
+  left=Math.min(i,left);right=Math.max(i,right);top=Math.min(j,top);bottom=Math.max(j,bottom)
+ }
+ const mid=(left+right)/2,scale=Math.min(47/(bottom-top+1),48/(right-left+1))
+ costumes[id]={pixels,mid,scale,bottom}
+}
 function skeleton(id,p){
- const {idle,aim,f,load,spec}=p
- const pitch=aim*.82+idle*.05-load*(spec.magic?.46:spec.bow?.12:.48)-f*.14
- const bodyX=-5+idle*.85-f*spec.kick
- const bodyY=6+idle*1.1+f*(spec.heavy?3:1.6)
- const gripX=bodyX+9-load*3-f*2
- const gripY=bodyY+1+load*2
- const length=(spec.heavy?21:spec.magic?16:18)+(p.stage>=2&&!spec.bow&&!spec.magic&&id!==14?2:0)
- const point=(x,y)=>[gripX+x*Math.cos(pitch)-y*Math.sin(pitch),gripY+x*Math.sin(pitch)+y*Math.cos(pitch)]
- return {bodyX,bodyY,gripX,gripY,pitch,length,point,tip:point(length,0)}
+ const {spec}=p,artwork=costumes[id]
+ const [mx,my]=weaponTips[id]
+ 
+ const idle=Math.round(p.idle*6)/6,load=Math.round(p.load*7)/7,f=Math.round(p.f*7)/7
+ const aim=Math.round(p.aim*6)/6
+ const pitch=aim*.175-load*(spec.bow?.07:.10)-f*.045+idle*.033
+ const key=[id,idle,aim,f,load].join(':')
+ const hip=123,shoulder=id>=58?86:70
+ // Every point is driven by the same joints as the muzzle and the cloth.
+ const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
+ const bob=idle*3+f*(spec.heavy?6:4)+load*2
+ const sway=idle*1.7-f*spec.kick*1.3
+ const c=Math.cos(pitch),s=Math.sin(pitch)
+ function move(x,y){
+  let weight=smooth((artwork.bottom-6-y)/(artwork.bottom-hip+15))
+  let neck=smooth((shoulder+10-y)/38)*smooth((131-x)/40)
+  let hand=smooth((x-shoulder+13)/52)*smooth((69-Math.abs(y-my))/45)
+  let fabric=smooth((66-x)/38)*smooth((y-70)/45)*weight
+  let dx=sway*weight+fabric*idle*5
+  let dy=bob*weight+fabric*idle*3
+  let tilt=idle*spec.head+aim*.10-f*.055+load*.045
+  dx-=neck*(y-65)*tilt
+  dy+=neck*(x-72)*tilt
+  dx+=hand*((x-shoulder)*(c-1)-(y-my)*s-load*4-f*2)
+  dy+=hand*((x-shoulder)*s+(y-my)*(c-1)+load*3)
+  return [dx,dy]
+ }
+ const [dx,dy]=move(mx,my),{scale,mid,bottom}=artwork
+ return {key,move,pitch,tip:[(mx+dx-mid)*scale,23+(my+dy-bottom)*scale]}
 }
 function muzzle(x,y,u,id){
  const team=board.includes(u)?board:ally
  const [dx,dy]=skeleton(id,pose(u,id,team.indexOf(u))).tip
  return [x+(u.face||-1)*dx/ratio,y-17+dy]
 }
-function drawFighter(g,id,p,rig,head){
- const {bodyX:x,bodyY:y,gripX,gripY,pitch,length,point}=rig
- const {spec,idle,load,f}=p,ink='#281927',coat='#'+uniforms[id]
- const gold=p.stage>=3?'#f6f9ff':'#ffc452',steel='#829cbc',tech=spec.tech||[4,22,23,25,27,28,43,57].includes(id)
- const trim=tech||spec.magic?['#6bfafa','#86e6ff','#c4fb69','#ef9bff'][id%4]:gold
- const guard=[5,29,31,32,33,38,56].includes(id),cloak=guard||spec.magic||[7,8,10,11,34,52].includes(id)
- g.save();g.lineJoin=g.lineCap='round'
- function shade(c,top,h){
-  const a=g.createLinearGradient(0,top,0,top+h)
-  a.addColorStop(0,'#fff0c6');a.addColorStop(.22,c);a.addColorStop(.62,c);a.addColorStop(1,ink);return a
+// Sample an inverse skinning grid, keeping the original painted outlines continuous.
+function skinCostume(id,rig){
+ if(paintedFrames.has(rig.key))return paintedFrames.get(rig.key)
+ const size=224,step=8,n=size/step,src=costumes[id].pixels
+ let frame=document.createElement('canvas');frame.width=frame.height=size
+ const ctx=frame.getContext('2d'),img=ctx.createImageData(size,size),out=img.data
+ const nodes=[]
+ for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+  let x=i*step-24,y=j*step-24,u=x,v=y
+  for(let k=0;k<3;k++){let [a,b]=rig.move(u,v);u=x-a;v=y-b}
+  nodes.push([u,v])
  }
- function shape(color,path,width=1.15){
-  const a=new Path2D(path);g.fillStyle=color;g.fill(a);g.strokeStyle=ink;g.lineWidth=width;g.stroke(a)
- }
- function box(a,b,w,h,c,r=2){
-  g.beginPath();g.roundRect(a,b,w,h,r);g.fillStyle=shade(c,b,h);g.fill();g.strokeStyle=ink;g.lineWidth=1.1;g.stroke()
- }
- function line(a,b,w,c){
-  g.beginPath();g.moveTo(...a);g.lineTo(...b);g.strokeStyle=c;g.lineWidth=w;g.stroke()
- }
- function gem(a,b,r,c){g.beginPath();g.arc(a,b,r,0,7);g.fillStyle=shade(c,b-r,r*2);g.fill();g.strokeStyle=ink;g.lineWidth=.85;g.stroke()}
- g.save();g.translate(x,y)
- if(p.stage>=3){
-  g.save();g.rotate(idle*.14)
-  shape(shade('#ff9742',-18,35),'M-8 12 Q-26 7 -22 -14 L-16 -7 L-14 -18 L-7 -2Z')
-  g.restore()
- }
- if(cloak){
-  g.rotate(.06*idle+.09*f)
-  shape(shade(id===38?'#cc3039':coat,-6,24),'M-5 -5 Q-15 -6 -16 4 Q-17 11 -22 13 L-16 14 L-17 17 Q-7 17 2 11Z')
-  line([-17,12],[-11,10],1.3,trim)
- }else if(tech||spec.heavy||id===0||id===47){
-  box(-18,-5,9,16,guard?gold:steel,3);box(-17,-2,7,10,coat);box(-16,-8,5,4,trim)
- }else{box(-16,-2,9,13,'#995332');box(-17,-2,11,6,'#c17739');gem(-12,3,1,gold)}
- g.restore()
- for(let side of [-1,1]){
-  let boot=-4+side*7
-  line([x+side*4,y+6],[boot,20],9,ink);line([x+side*4,y+6],[boot,20],7,guard?steel:'#53425b')
-  box(boot-4,15,8,7,guard?steel:'#794534')
-  box(boot-5,19,12,5,guard?'#819bbc':'#5c3831')
-  line([boot-3,17],[boot+3,17],1.4,trim)
- }
- g.save();g.translate(x,y)
- shape(shade(coat,-7,22),'M-11 -3 Q-4 -10 8 -5 L11 4 L9 8 L13 14 L2 15 L0 11 L-3 15 L-13 14 L-10 7Z')
- if(guard)shape(shade(steel,-4,14),'M-9 -3 L0 0 L10 -4 L8 6 L1 10 L-7 6Z')
- else line([-7,-3],[7,9],3.3,'#673526')
- box(-11,7,21,4,'#704030');box(0,7,5,4,trim,1)
- if(spec.magic)line([-9,12],[-4,13],1.4,trim)
- if([2,20,44,48].includes(id)){
-  shape('#fff5dd','M-7 -4 L6 -5 L9 13 L-9 13Z')
-  line([-5,7],[5,7],2,coat)
- }else if([3,6,10,11,34,35,36,41].includes(id)){
-  for(let j=0;j<4;j++)box(-10+j*3,5-j*2,2.4,5,'#ddab53',.8)
- }else if(tech){
-  for(let j=0;j<3;j++)line([-8,j*3],[0,j*3+1],1.2,trim)
- }else if(spec.magic){
-  shape(shade(coat,6,11),'M-9 6 L7 6 L12 16 L-13 16Z')
-  line([-10,14],[8,14],1.5,gold)
- }
- g.save();g.translate(0,-5);g.rotate(p.aim*.3+idle*(.045+spec.head)+f*.13-load*.12)
- // Preserve the painted faces, soften the neck under the collar.
- g.beginPath();g.ellipse(-.8,-11,18.5,15.6,0,0,7);g.clip()
- if(id>=58)g.drawImage(head,26,0,101,76,-17,-26,35,28)
- else if(id>=52&&id<=55)g.drawImage(head,8,0,111,99,-17,-26,35,29)
- else g.drawImage(head,0,0,176,107,-20,-26,45,29)
- g.restore()
- shape(shade(guard?gold:coat,-5,8),'M-11 -5 Q-2 -1 9 -4 L8 0 L1 3 L-9 1Z')
- g.restore()
- function arm(side,hand){
-  let shoulder=[x+side*6,y],elbow=[(shoulder[0]+hand[0])/2-2,(shoulder[1]+hand[1])/2+4+load*2]
-  for(let [a,b,w,c] of [[shoulder,elbow,8,coat],[elbow,hand,6,guard?steel:'#935938']]){
-   line(a,b,w+2,ink);line(a,b,w,c);line([a[0],a[1]-2],[b[0],b[1]-2],1,'#fff8bd88')
+ for(let y=0;y<size;y++){
+  let row=(y>>3)*(n+1),r=(y%8)/8
+  for(let i=0;i<n;i++){
+   let a=nodes[row+i],b=nodes[row+i+1],c=nodes[row+i+n+1],d=nodes[row+i+n+2]
+   let u=a[0]+(c[0]-a[0])*r,v=a[1]+(c[1]-a[1])*r
+   let du=(b[0]+(d[0]-b[0])*r-u)/step,dv=(b[1]+(d[1]-b[1])*r-v)/step
+   for(let j=0;j<step;j++,u+=du,v+=dv){
+    if(u<0||v<0||u>=176||v>=176)continue
+    const ix=u|0,iy=v|0,z=4*(y*size+i*step+j),q=4*(iy*176+ix)
+    const next=ix<175?q+4:q,down=iy<175?704:0
+    let tx=u-ix,ty=v-iy
+    for(let k=0;k<4;k++)out[z+k]=(1-ty)*((1-tx)*src[q+k]+tx*src[next+k])+ty*((1-tx)*src[q+down+k]+tx*src[next+down+k])
+   }
   }
-  gem(hand[0],hand[1],3.4,guard?steel:'#df995d')
  }
- if(p.stage>=3){
-  g.save();g.translate(x,y-27+idle)
-  shape(shade('#ffcd42',-6,9),'M-9 -5 L-4 -2 L0 -7 L4 -2 L9 -5 L7 2 L-7 2Z')
-  gem(0,-1,2,'#fc4451');g.restore()
- }
- arm(1,point(10-load*5,3))
- g.save();g.translate(gripX,gripY);g.rotate(pitch)
- const L=length
- if(id===14){
-  box(-6,-5,19,10,coat)
-  shape(shade(steel,-5,10),'M11 -5 L17 -5 L21 0 L17 5 L11 5Z')
-  shape('#e83729','M16 -5 L21 0 L16 5Z')
- }else if(id===50){shape(shade('#f58836',-8,16),'M-3 -3 L5 -3 L16 -8 L16 8 L5 3 L-3 3Z');box(14,-8,3,16,trim)}
- else if(id===51){line([-4,4],[14,-4],4,'#a86234');line([10,-9],[17,2],4,steel)}
- else if(spec.bow&&!tech){
-  for(let h of [-11,11]){line([9,h],[-load*5,0],.9,'#f8fbdb');line([9,h],[15,0],4,ink);line([9,h],[15,0],2.5,gold)}
-  line([-load*4,0],[L-2,0],1.6,'#f8ecd6');shape('#baf1ff','M18 0 L13 -2 L13 2Z')
- }else if(spec.magic&&!tech){
-  line([-5,0],[L-4,0],5,ink);line([-5,0],[L-4,0],3,gold)
-  box(4,-4,5,8,coat);g.translate(L-4,0);g.rotate(idle*.22)
-  shape(shade(trim,-6,12),'M-5 0 L-1 -6 L4 0 L-1 6Z');line([-2,-1],[0,1],1.5,'white')
- }else{
-  let barrel=tech?'#415b79':guard?'#c89b51':spec.heavy?'#535261':id%2?'#566478':'#826147'
-  let h=spec.heavy||tech||id===0?9:id===41||id===9?4:6
-  box(-5,-3,12,7,coat);box(4,-h/2,L-4,h,barrel)
-  box(L-4,-h/2-1,4,h+2,tech?trim:steel,1)
-  if(tech){box(-2,-5,13,10,'#36485d');g.font='bold 6px monospace';g.fillStyle=trim;g.textAlign='left';g.fillText(spec.tech?'101':'▰▰',-1,2)}
-  else if(id===0||id===13||id===47){for(let j=0;j<3;j++)box(4+j*3,-5,3,10,'#dc5735',1);gem(L-1,3,1.3,'#ffb423')}
-  else if(id===41||id===9||id===35||id===42){box(0,-7,10,4,steel);gem(9,-5,2,'#78eeff')}
-  else if(spec.heavy||id===12){gem(5,1,5,coat);gem(5,1,2,gold)}
-  else{box(0,-4,8,8,coat);line([2,-1],[6,-1],1.3,gold)}
-  box(1,2+load*3,4,5,steel,1)
- }
- if(p.stage>=2){box(3,-5,6,9,'#ffbc48');gem(6,-1,2,'#8dfbff')}
- g.restore();arm(-1,point(-1-load*3,2+load*3))
- g.save();g.translate(x-6,y);g.rotate(.2*idle-.22*load)
- if(guard){
-  shape(shade(steel,-5,18),'M-7 -3 L0 -6 L7 -3 L6 7 L0 12 L-6 7Z')
-  shape(gold,'M0 -3 L2 1 L5 2 L2 4 L0 8 L-2 4 L-5 2 L-2 1Z')
- }else{
-  shape(shade(coat,-4,10),'M-6 4 Q-6 -5 0 -4 Q5 -4 6 3 L1 6Z')
-  line([-4,3],[1,5],1.3,trim)
-  if(p.stage>=1||save.stars[id]>=4)gem(0,0,2,gold)
-  else if(tech)line([-2,0],[2,1],1.5,trim)
-  else if(id===12||id===11||id===38)for(let j=0;j<4;j++)line([j*2-5,1],[j*2-5,5],1.4,gold)
- }
- if(p.stage>=1){box(-7,-5,12,4,'#ffc141');gem(-2,-3,1.6,'#55efff')}
- g.restore();g.restore()
+ ctx.putImageData(img,0,0)
+ if(paintedFrames.size>=120)paintedFrames.delete(paintedFrames.keys().next().value)
+ paintedFrames.set(rig.key,frame)
+ return frame
 }
+function drawFighter(g,id,p,rig,head){
+ const {scale,mid,bottom}=costumes[id]
+ g.save()
+ if(p.stage){
+  g.shadowBlur=6;g.shadowColor=['','#5defff','#ffbd37','#ff783a'][p.stage]
+  if(p.stage===3){
+   g.fillStyle='#ffb729';g.strokeStyle='#7a3a1b';g.lineWidth=.65
+   const crown=new Path2D('M-12 -24 L-13 -29 L-9 -27 L-6 -31 L-3 -27 L1 -29 L0 -24Z')
+   g.fill(crown);g.stroke(crown)
+  }
+ }
+ if(p.f===0&&p.idle===0&&p.load===0&&!p.aim)g.drawImage(head,-mid*scale,23-bottom*scale,176*scale,176*scale)
+ else g.drawImage(skinCostume(id,rig),-(mid+24)*scale,23-(bottom+24)*scale,224*scale,224*scale)
+ g.shadowBlur=0
+ if(p.stage>=2){
+  let [x,y]=rig.tip
+  const glow=g.createRadialGradient(x,y,0,x,y,5)
+  glow.addColorStop(0,'#fff6b5');glow.addColorStop(1,'#ffad2800')
+  g.fillStyle=glow;g.fillRect(x-5,y-5,10,10)
+ }
+ g.restore()
+}
+
 let lastPortrait=0
 function liveCards(now){
  if(mode!=='menu'||now-lastPortrait<80||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return
@@ -777,7 +739,7 @@ function liveCards(now){
   Object.assign(cv.style,{width:img.offsetWidth+'px',height:img.offsetHeight+'px',left:img.offsetLeft+'px',top:img.offsetTop+'px'})
   let g=cv.getContext('2d'),spec=motionProfiles[id],phase=now*.001*spec.tempo+spec.phase
   let p={spec,idle:Math.sin(phase),aim:.13*Math.cos(phase*.7),f:0,load:Math.max(0,Math.sin(phase*.47))**6*.7}
-  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,176,176);g.translate(86,94);g.scale(2.95,2.95)
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,176,176);g.translate(88,91);g.scale(3.12,3.12)
   drawFighter(g,id,p,skeleton(id,p),heads[id]);img.style.opacity=0
  }
 }
@@ -1724,13 +1686,6 @@ function decorate(i){
 let a=art[i],g=a.getContext('2d'),v=save.stars[i]
 g.setTransform(1,0,0,1,0,0)
 g.clearRect(0,0,176,176);g.drawImage(originals[i],0,0)
-if(v){
-let metal=g.createLinearGradient(22,76,45,115),tier=v>=10?2:v>=4?1:0
-metal.addColorStop(0,['#ffe3bd','#f2ffff','#fffac7'][tier]);metal.addColorStop(.38,['#b86c39','#8faac8','#ffcb3c'][tier]);metal.addColorStop(1,['#582e21','#26334c','#92500c'][tier])
-g.save();g.translate(34,90);g.scale(1+Math.min(10,v)*.02,1);g.translate(-34,-90)
-g.beginPath();g.moveTo(20,99);g.quadraticCurveTo(20,74,43,78);g.lineTo(55,93);g.lineTo(44,110);g.lineTo(23,108);g.closePath();g.fillStyle=metal;g.fill();g.strokeStyle='#251b22';g.lineWidth=4;g.stroke()
-for(let n=0;n<=tier;n++){g.strokeStyle='#512d27';g.lineWidth=3;g.beginPath();g.moveTo(29,88+n*6);g.lineTo(37,92+n*6);g.lineTo(45,88+n*6);g.stroke()}
-g.restore()}
 save.talents[i].forEach((choice,k)=>{if(choice){g.save();g.translate(22+k*17,122);g.rotate(Math.PI/4);g.fillStyle=choice===1?'#ffc342':'#62faff';g.strokeStyle='#272035';g.lineWidth=3;g.fillRect(-5,-5,10,10);g.strokeRect(-5,-5,10,10);g.restore()}})
 pics[i]=a.toDataURL('image/webp',.9)}
 const originals=[],heads=[]
@@ -1764,7 +1719,7 @@ g.setTransform(1,0,0,1,0,0)
 art.push(a);pics.push(a.toDataURL('image/webp',.9))}
 for(let id=0;id<art.length;id++){
  const head=art[id]
- heads.push(head)
+ heads.push(head);prepareCostume(head,id)
  const card=document.createElement('canvas')
  card.width=card.height=176
  const g=card.getContext('2d')
