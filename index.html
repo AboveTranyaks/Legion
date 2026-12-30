@@ -141,6 +141,20 @@ main section{font-size:clamp(10px,2.25cqw,16px);padding:0 1cqw}
 .report meter::-webkit-meter-optimum-value{background:linear-gradient(#ffe281,#ff8900)}
 #info summary{cursor:pointer;padding:9px}
 .ars{padding:12px;background:#193833;border:2px solid #efb64f;border-radius:14px}.ars summary{font-weight:900;color:#ffd378;cursor:pointer;padding:9px}.ars>div{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:10px 0}.ars article{background:#315c51;border-radius:10px;padding:10px;display:grid;align-content:space-between;font-size:clamp(12px,2.4vw,16px)}.ars p{font-size:.9em;color:#d9ece3}.ars button{padding:9px}.ars .avatar{display:inline-block;width:52px;height:52px;vertical-align:middle}main header #cast0,main header #cast1{background:#654124;border:1px solid #ffcb60;font-size:clamp(12px,2cqw,18px);min-width:40px;padding:3px}
+
+#info:has(.base17){width:min(96vw,510px);max-height:90dvh;overflow:auto;box-sizing:border-box;padding:14px}
+.base17{font:600 14px/1.45 system-ui;color:#e3f5eb;overflow-wrap:anywhere}
+.base17 h2{margin:4px;color:#ffdf8d;font-size:22px}
+.base17 article,.base17 details{background:#0d2633;padding:10px;border-radius:10px;margin:8px 0}
+.base17 summary{cursor:pointer;color:#ffdf94;padding:5px}
+.base17 button,.ops17 button{font-size:13px;padding:8px;margin:3px;white-space:normal}
+.wallet17{color:#a5ddd2;padding:6px}.receipt17{padding:8px;background:#276350;color:#f9ffbd;border-radius:9px}
+.camp17,.crew17,.ops17{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:8px 0}
+.camp17{background:linear-gradient(135deg,#7c9253,#375745);border:2px solid #a7b876;padding:6px;border-radius:15px}
+.camp17 button{font-size:clamp(10px,2.95vw,12px)!important;margin:0;padding:4px 0 9px;background:linear-gradient(#7ab9cb,#ffcf80 55%,#768747 56%,#244336 80%);font-size:12px}
+.crew17{max-height:34dvh;overflow:auto}.crew17 img{display:block;width:100%;max-width:70px;margin:auto}.crew17 button{font-size:11px}
+.ops17 button{font-size:clamp(10px,3vw,13px);padding:8px 1px;margin:0;border:1px solid #58887d;background:linear-gradient(#356559,#1d3936);color:white}
+.ops17 button:first-child{background:linear-gradient(#ffca53,#ef8f26);color:#39270e}
 </style><div id=home><div id=bar></div><div id=roster></div></div><dialog id=info></dialog><dialog id=sector><h2 id=sectorTitle></h2><p id=sectorPair></p><div class=dial><div id=modWheel></div></div><div id=outcome></div><button id=spinMods class=gold></button></dialog><main hidden><header><button id=cast0></button><button id=cast1></button><button onclick="fullscreen()" aria-label="Полный экран">⛶</button><button id=back>Отряд</button><button id=sound>Звук ✓</button><button id=rate>×1</button><button id=pause>Ⅱ</button></header>
 <section><span id=life></span><button id=combatData onclick="inspectFight()"></button><span id=wave></span></section>
 <style>
@@ -423,6 +437,184 @@ function drawDistrict(){
   if(z===4){rect(x-2,y-27,4,23,'#a9c3db');dot(x,y-26,5+Math.sin(t*5),'#7cffff');dot(x,y+6,8,'#abfbff')}
  }
 }
+const buildings=['Штаб','Казарма','Банк','Лаборатория','Кузница','Ангар']
+const suitNames=['Сокол','Бастион','Искра','Затмение'],pieces=['Шлем','Броня','Перчатки'],stats17=['Урон','Темп','Против боссов']
+const titles17=['Разведчик','Ветеран','Мастер стали','Покоритель','Легенда']
+let raid=false,runGold=0,runXP=0,runTokens=0,runBoxes=0,teamBonus=[0,0,0],flightPick=[],hours17=1
+function camp(){
+ const book=fieldBook()
+ return book.hq??={lv:[1,1,1,1,1,1],time:Date.now(),stored:0,trips:[],items:[],done:[],missions:0,crafts:0,raids:0,trials:0,hunts:0,title:-1}
+}
+function validateHQ(h){
+ if(h==null)return
+ const int=(v,n=1e10)=>Number.isSafeInteger(v)&&v>=0&&v<=n
+ if(!Array.isArray(h.lv)||h.lv.length!==6||!h.lv.every(n=>int(n,5)&&n)||
+ !int(h.time,1e14)||!Number.isFinite(h.stored)||h.stored<0||
+ !Array.isArray(h.trips)||!h.trips.every(v=>[1,3,8,12].includes(v.hours)&&int(v.end,1e14)&&int(v.power)&&Array.isArray(v.ids)&&v.ids.every(i=>int(i,60)))||
+ !Array.isArray(h.items)||!h.items.every(v=>int(v.set,3)&&int(v.slot,2)&&int(v.q,3)&&int(v.affix,2)&&int(v.roll,20))||
+ !Array.isArray(h.done)||!h.done.every(i=>int(i,49))||![h.missions,h.crafts,h.raids,h.trials,h.hunts].every(v=>int(v))||!(h.title===-1||int(h.title,4)))throw Error('Ошибка сохранения штаба')
+}
+function panel17(title,html,msg=''){
+ popup('<div class=base17><h2>'+title+'</h2><div class=wallet17>Золото '+save.coins.toLocaleString('ru')+' · Опыт '+save.xp+'</div>'+(msg?'<p class=receipt17>'+msg+'</p>':'')+html+'</div>')
+ $('info').scrollTop=0
+}
+function back17(){return '<button onclick="base17()">← База</button>'}
+function bankTick(){
+ let h=camp(),now=Date.now(),rate=40*h.lv[2]
+ h.stored=Math.min(12*rate,h.stored+Math.max(0,now-h.time)*rate/3600000);h.time=Math.max(h.time,now)
+ return Math.floor(h.stored)
+}
+function bankTake(){
+ let n=bankTick();if(n<1)return
+ camp().stored-=n;save.coins+=n;persist();home();base17('Из банка +'+n)
+}
+function buildingArt(i){
+ let colors=['#d65735','#6ca14f','#dea83d','#378aa1','#b04c36','#6278a9'],c=colors[i]
+ return '<svg viewBox="0 0 120 80" width="100%" height="76"><ellipse cx="61" cy="68" rx="53" ry="9" fill="#18393266"/><g stroke="#302831" stroke-width="2" stroke-linejoin="round"><path fill="#a37253" d="M16 34H105V68H16Z"/><path fill="#f3cf88" d="M16 34H85V68H16Z"/>'+
+ ['<path stroke-width="3" d="M51 30V3"/><path fill="#ff493c" d="M52 3L77 9L52 16Z"/>','<path fill="#9b967e" d="M23 30V9H36V30Z"/>','','<circle fill="#88e5ff" cx="59" cy="29" r="22"/>','<path fill="#743c35" d="M76 35V6H91V35Z"/><path fill="#fba034" d="M73 5H94V11H73Z"/>',''][i]+
+ '<path fill="'+c+'" d="M8 38L29 17H89L112 38Z"/><path stroke="#fff5b8" opacity=".7" d="M29 19H88"/><path fill="#39404a" d="M35 68V44H'+(i===5?80:64)+'V68Z"/><path fill="#93eeff" d="M20 45H30V55H20ZM70 45H80V55H70Z"/><path stroke="#815133" d="M91 43V65M99 43V65"/></g><text x="52" y="36" fill="white" stroke="#342925" paint-order="stroke" font-size="20" text-anchor="middle">'+['★','⚔','$','⚡','⚒','✈'][i]+'</text></svg>'
+}
+function base17(msg=''){
+ let h=camp(),n=bankTick()
+ panel17('Штаб командования','<div class=camp17>'+buildings.map((name,i)=>'<button onclick="building17('+i+')">'+buildingArt(i)+name+'<br>Ур. '+h.lv[i]+'</button>').join('')+'</div><button class=gold onclick="bankTake()" '+(n?'':'disabled')+'>Банк · забрать '+n+'</button><p><button onclick="hangar()">Экспедиции · '+h.trips.length+'</button> <button onclick="forge()">Кузница</button></p><button onclick="medals()">Достижения · '+h.done.length+'/50</button>',msg)
+}
+function building17(i){
+ let l=camp().lv,n=l[i],ok=n<5&&(!i||n<l[0]),price=n*(i?650:1000)
+ let desc=['Открывает улучшения остальных зданий до уровня штаба.','Урон отряда +'+2*n+'%','Доход '+40*n+' золота в час. Вместимость на 12 часов.','Скорость атак +'+n+'%','Изготовление предмета за '+smithCost()+' золота.','Одновременно заданий · '+n]
+ panel17(buildings[i]+' · '+n,buildingArt(i)+'<p>'+desc[i]+'</p>'+(ok?'<button class=gold '+(save.coins<price?'disabled':'')+' onclick="upgrade17('+i+')">Улучшить · '+price+'</button>':n===5?'Максимум':'Сначала улучши штаб')+'<p>'+['<button onclick="medals()">Награды</button>','','<button onclick="bankTake()">Забрать '+bankTick()+'</button>','','<button onclick="forge()">Создать</button>','<button onclick="hangar()">Задания</button>'][i]+'</p>'+back17())
+}
+function upgrade17(i){
+ let h=camp(),n=h.lv[i],cost=n*(i?650:1000)
+ if(n>=5||i&&n>=h.lv[0]||save.coins<cost)return
+ bankTick();h.lv[i]++;save.coins-=cost;persist();home();building17(i)
+}
+function away17(i){return camp().trips.some(v=>v.ids.includes(i))}
+function flightValue(power,hours){return Math.round(hours*(90+power*5))}
+function hangar(msg=''){
+ let h=camp(),free=save.open.filter(i=>!party.includes(i)&&!away17(i))
+ flightPick=flightPick.filter(i=>free.includes(i))
+ let power=flightPick.reduce((n,i)=>n+1+save.stars[i]+rar(i)*2,0)
+ let trips=h.trips.map((v,i)=>'<article>'+v.ids.map(j=>jobs[j]).join(' · ')+'<br><button data-flight="'+i+'" onclick="return17('+i+')"></button></article>').join('')
+ panel17('Ангар',trips+(h.trips.length<h.lv[5]?'<p>Выбери до трёх бойцов вне активного отряда. Досрочный возврат без добычи.</p>'+[1,3,8,12].map(v=>'<button '+(hours17===v?'class=gold':'')+' onclick="hours17='+v+';hangar()">'+v+' ч</button>').join('')+'<div class=crew17>'+free.map(i=>'<button class="'+(flightPick.includes(i)?'gold':'')+'" onclick="pick17('+i+')">'+portrait(i)+jobs[i]+'<br>Ур. '+(save.stars[i]+1)+'</button>').join('')+'</div>'+(free.length?'<button class=gold '+(!power?'disabled':'')+' onclick="send17()">Отправить · '+flightValue(power,hours17)+' золота + опыт</button>':'Открой ещё героев в сундуках.'):'Все места заняты')+'<p>'+back17()+'</p>',msg);clock17()
+}
+function clock17(){
+ for(let el of document.querySelectorAll('[data-flight]')){
+  let v=camp().trips[+el.dataset.flight];if(!v)continue
+  let s=Math.ceil((v.end-Date.now())/1000)
+  el.textContent=s<=0?'Забрать добычу':'Вернуть · '+[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':')
+ }
+}
+setInterval(clock17,1000)
+function pick17(i){if(flightPick.includes(i))flightPick=flightPick.filter(x=>x!==i);else if(flightPick.length<3)flightPick.push(i);hangar()}
+function send17(){
+ let power=flightPick.reduce((n,i)=>n+1+save.stars[i]+rar(i)*2,0)
+ let h=camp()
+ if(!flightPick.length||h.trips.length>=h.lv[5]||flightPick.some(i=>party.includes(i)||away17(i)))return
+ h.trips.push({ids:flightPick,power,hours:hours17,end:Date.now()+hours17*3600000});flightPick=[];persist();home();hangar()
+}
+function return17(i){
+ let h=camp(),v=h.trips[i];if(!v)return
+ let ready=Date.now()>=v.end,msg='Бойцы вернулись'
+ if(!ready&&!confirm('Отозвать отряд без награды?'))return
+ h.trips.splice(i,1)
+ if(ready){
+  let gold=flightValue(v.power,v.hours),xp=Math.round(gold/5);h.missions++;save.coins+=gold;save.xp+=xp;save.total+=xp;msg+=' · +'+gold+' золота · +'+xp+' опыта'
+  if(v.hours>=3)msg+=' · '+newPiece(v.hours===12?1:0)
+  if(v.hours>=8){save.tokens++;msg+=' · +1 жетон'}
+ }
+ persist();home();hangar(msg)
+}
+const smithCost=()=>450-50*camp().lv[4]
+function gearName(v){return pieces[v.slot]+' «'+suitNames[v.set]+'» · '+boxNames[v.q]}
+function newPiece(q,set=Math.floor(Math.random()*3),slot=Math.floor(Math.random()*3)){
+ let item={q,set,slot,affix:Math.floor(Math.random()*3),roll:1+q*2+Math.floor(Math.random()*2),on:false}
+ camp().items.push(item);return gearName(item)
+}
+function gearBonuses(){
+ let h=camp(),stats=[2*h.lv[1],h.lv[3],0],counts=[0,0,0,0]
+ h.items.filter(v=>v.on).forEach(v=>{stats[v.affix]+=v.roll;counts[v.set]++})
+ counts.forEach((n,i)=>{if(n===3){let k=[1,0,2,2][i];stats[k]+=[8,10,18,25][i]}})
+ return stats
+}
+function matches17(v){return camp().items.filter(x=>x.set===v.set&&x.q===v.q&&x.slot===v.slot)}
+function forge(msg=''){
+ let h=camp()
+ panel17('Кузница','<p>Бонусы базы и экипировки<br>'+gearBonuses().map((n,i)=>stats17[i]+' +'+n+'%').join(' · ')+'</p><details><summary>Комплекты и рецепты</summary>Собери три части одного комплекта любой редкости. Сокол +8% темпа, Бастион +10% урона, Искра +18% по боссам, рейдовое Затмение +25% по боссам. Для слияния нужны одинаковые часть, комплект и редкость. Бонус выпадет заново.</details><p>'+back17()+'</p>'+suitNames.map((s,k)=>'<details><summary>'+s+' · '+h.items.filter(v=>v.set===k).length+' шт.</summary>'+pieces.map((p,j)=>'<button '+(k===3||save.coins<smithCost()?'disabled':'')+' onclick="smith('+k+','+j+')">'+p+' · '+(k===3?'рейд':smithCost())+'</button>').join('')+'</details>').join('')+
+ h.items.map((v,i)=>'<article style="border-left:4px solid '+tones[v.q]+'">'+gearName(v)+'<br>'+stats17[v.affix]+' +'+v.roll+'%<br><button onclick="wear17('+i+')">'+(v.on?'✓ Снять':'Надеть')+'</button>'+(v.q<3&&matches17(v).length>=3?'<button class=gold onclick="fuse17('+i+')">Слить ×3</button>':'')+'</article>').reverse().join(''),msg)
+}
+function smith(set,slot){
+ if(set>=3||save.coins<smithCost())return
+ save.coins-=smithCost();let name=newPiece(0,set,slot);persist();home();forge(name)
+}
+function wear17(i){
+ let v=camp().items[i],on=!v.on
+ camp().items.forEach(x=>{if(x.slot===v.slot)x.on=false});v.on=on;persist();home();forge()
+}
+function fuse17(i){
+ let h=camp(),v=h.items[i],others=matches17(v).filter(x=>x!==v).sort((a,b)=>Number(a.on)-Number(b.on))
+ if(v.q>=3||others.length<2)return
+ let used=[v,...others.slice(0,2)]
+ if(!confirm('Объединить три предмета? Случайный бонус изменится.'))return
+ h.items=h.items.filter(x=>!used.includes(x));h.crafts++
+ let name=newPiece(v.q+1,v.set,v.slot);h.items.at(-1).on=used.some(x=>x.on);persist();home();forge(name)
+}
+function medalList(){
+ let h=camp()
+ return [
+ ['Победы',save.wins,[1,5,15,30,60]],['Враги',save.kills,[50,250,1000,5000,15000]],['Боссы кампании',save.bosses,[2,10,50,100,300]],['Герои',save.open.length,[6,10,20,35,61]],['Волны обороны',fieldBook().record,[5,10,20,35,50]],['Экспедиции',h.missions,[1,3,10,25,50]],['Слияния в кузнице',h.crafts,[1,3,6,12,25]],['Рейды',h.raids,[1,3,5,10,20]],['Испытания',h.trials,[1,3,8,15,30]],['Уровни построек',h.lv.reduce((a,b)=>a+b),[7,10,15,22,30]]
+ ]
+}
+function medals(msg=''){
+ let h=camp()
+ panel17('Достижения · '+h.done.length+'/50','<p>Каждые 10 наград открывают титул и портрет в профиле.</p>'+back17()+titles17.map((x,i)=>h.done.length>=10*(i+1)?'<button onclick="camp().title='+i+';persist();home();medals()">'+(h.title===i?'✓ ':'')+x+'</button>':'').join('')+medalList().map(([name,value,goals],i)=>'<article>'+name+' · '+value+'<br>'+goals.map((goal,j)=>{let id=i*5+j;return '<button '+(h.done.includes(id)||value<goal?'disabled':'class=gold')+' onclick="claim17('+id+')">'+(h.done.includes(id)?'✓':goal+' → '+(j+1)*100+' З')+'</button>'}).join('')+'</article>').join(''),msg)
+}
+function claim17(id){
+ let h=camp(),[,value,goals]=medalList()[Math.floor(id/5)]
+ if(h.done.includes(id)||value<goals[id%5])return
+ h.done.push(id);let n=(1+id%5)*100;save.coins+=n;let msg='+'+n+' золота'
+ if(h.done.length%10===0){h.title=h.done.length/10-1;msg+=' · Новый портрет и титул «'+titles17[h.title]+'»'}
+ persist();home();medals(msg)
+}
+function elitePic(n){
+ let c=['#36cec0','#ff9a38','#a695ff','#ed5060','#ffdf51'][n-20]
+ let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#162a3b"/><circle cx="50" cy="44" r="42" fill="'+c+'"/><path fill="#243040" d="M0 100L12 75L30 68L16 16L41 30L60 30L84 16L70 68L90 75L100 100Z"/><path fill="'+c+'" d="M24 42L48 51L36 57ZM76 42L52 51L64 57ZM34 63L50 71L66 63L50 84Z"/><text x="50" y="41" fill="white" font-size="24" text-anchor="middle">'+['✦','◆','⚡','♛','★'][n-20]+'</text></svg>'
+ return 'data:image/svg+xml,'+encodeURIComponent(svg)
+}
+function survivalPay(){
+ let n=deadBoss,g=60+35*n,x=20+10*n
+ save.coins+=g;save.xp+=x;save.total+=x;runGold+=g;runXP+=x;camp().hunts++
+ let line='Босс '+n+' · +'+g+' золота · +'+x+' опыта'
+ if(n%2===0){save.tokens++;runTokens++;line+=' · +1 жетон'}
+ if(n%4===0){let q=Math.min(3,n/4-1);save.box.push({q,f:1});runBoxes++;line+=' · '+boxNames[q]+' сундук'}
+ note(line);persist()
+}
+function raidMenu(){
+ panel17('Рейд · '+worlds[floor-1][1],'<canvas id=raidPreview width=260 height=220 style="width:50%;margin:auto"></canvas><p>Этаж '+floor+' · Пять волн, затем один гигант. На 60% здоровья он призывает подкрепление, на 25% ускоряется и получает броню.</p><p>Награда · предмет «Затмение», '+(500+floor*100)+' золота и 2 жетона</p><button class=gold onclick="this.parentNode.close();raid=true;battle()">Начать рейд</button>')
+ tile($('raidPreview').getContext('2d'),chiefs,floor-1,4,20,0,220,220)
+}
+function raidPhase(e){
+ if(!e.raid||e.h<=0)return
+ if(e.stage===1&&e.h<=e.max*.600001){
+  e.stage=2;e.transition=t+.9;note('Фаза II · Подкрепление')
+  for(let j=0;j<4;j++)makeEnemy(j,!!(j%2),j*25)
+ }
+ if(e.stage===2&&e.h<=e.max*.250001){
+  e.stage=3;e.transition=t+.9;e.v*=1.55;e.armor=(e.armor||0)+e.max*.1;note('Фаза III · Ярость и броня')
+ }
+}
+function specialFinish(result){
+ let h=camp(),won=result==='Победа',name=raid?'Рейд':'Испытание',line=''
+ if(won){
+  let gold=raid?500+floor*100:50*challenge,xp=raid?250:20*challenge,tokens=raid?2:0
+  save.coins+=gold;save.total+=xp;save.xp+=xp;save.tokens+=tokens
+  line='+'+gold+' золота · +'+xp+' опыта'
+  if(raid){h.raids++;line+=' · +2 жетона · '+newPiece(floor>=15?2:floor>=8?1:0,3)}
+  else h.trials++
+ }
+ raid=false;challenge=null;mode=won?'won':'lost';persist()
+ if(result!=='Выход')popup('<h2>'+name+' · '+result+'</h2><p>'+line+'</p>'+report()+'<button onclick="this.parentNode.close();home()">В меню</button>')
+}
+
 function fieldBook(){
  save.expedition??={}
  let b=save.expedition
@@ -465,14 +657,14 @@ function bestiary(page=zone()){
  }).join('')).join(''))
 }
 function endlessMenu(){
- popup('<h2>∞ Бесконечная оборона</h2><p>Рекорд · '+fieldBook().record+' волн</p><p>Старт на первом этаже. Каждые пять волн приходит новая пара боссов. Сила врагов растёт. Этажи кампании здесь не открываются.</p><button class=gold onclick="this.parentNode.close();survival=true;battle()">Держать оборону</button>')
+ popup('<h2>∞ Бесконечная оборона</h2><p>Рекорд · '+fieldBook().record+' волн</p><p>Старт на первом этаже. Каждые пять волн приходит новая пара боссов. Сила врагов растёт. Каждый босс приносит на 35 золота и 10 опыта больше предыдущего. Каждый второй даёт жетон, каждый четвёртый — сундук вплоть до легендарного. Добыча сохраняется сразу.</p><button class=gold onclick="this.parentNode.close();survival=true;battle()">Держать оборону</button>')
 }
 function expeditionNav(){
  let d=districts[zone()]
- return '<div style="display:flex;gap:4px;margin:6px 0;justify-content:center;flex-wrap:wrap"><button onclick="contracts()">Контракты</button><button onclick="bestiary()">Атлас</button><button class=gold onclick="endlessMenu()">∞ Оборона</button></div><div style="text-align:center;color:#ffe5a2;padding:4px;font-size:13px">'+d[0]+' · '+d[2]+' — '+d[3]+'</div>'
+ return '<div class=ops17><button onclick="base17()">Штаб</button><button onclick="hangar()">Экспедиции</button><button onclick="forge()">Кузница</button><button onclick="raidMenu()">Рейд</button><button onclick="medals()">Медали</button><button onclick="trialMenu()">Испытания</button><button onclick="contracts()">Контракты</button><button onclick="bestiary()">Атлас</button><button class=gold onclick="endlessMenu()">∞ Оборона</button></div><div style="text-align:center;color:#ffe5a2;padding:4px;font-size:13px">'+d[0]+' · '+d[2]+' — '+d[3]+'</div>'
 }
 function bossId(ai){return 1+((floor-1+7*(Math.ceil(w/5)-1)+(ai?10:0))%20)}
-function pairTitle(){return worlds[bossId(false)-1][1]+' • '+worlds[bossId(true)-1][1]}
+function pairTitle(){if(raid)return 'Рейд · '+worlds[floor-1][1];return worlds[bossId(false)-1][1]+' • '+worlds[bossId(true)-1][1]}
 function sectorRoll(){
 rolling=true;release()
 let d=$('sector'),spin=$('spinMods'),wheel=$('modWheel'),out=$('outcome')
@@ -537,7 +729,7 @@ function updateScores(){
 if(!scores||mode==='menu')return
 const bars=en.filter(e=>e.k===4&&e.h>0).map(e=>{
 let pct=Math.ceil(100*e.h/e.max)
-return '<span style="--ink:#ab3939;--pct:'+pct+'%">'+(e.ai?'ИИ':'Вы')+' · '+worlds[e.kindId-1][1]+' '+pct+'%</span>'
+return '<span style="--ink:#ab3939;--pct:'+pct+'%">'+(e.raid?'Фаза '+e.stage:e.ai?'ИИ':'Вы')+' · '+worlds[e.kindId-1][1]+' '+pct+'%</span>'
 })
 const hud=bars.join('')||'<span style="--ink:#29665e;--pct:'+(survival?20*((w-1)%5+1):100*w/waves(floor))+'%">'+worlds[floor-1][0]+(floor>1?'　·　◆ Броня　✚ Лечение　» Разведка':'')+'</span>'
 if($('encounter').dataset.last!==hud){$('encounter').innerHTML=hud;$('encounter').dataset.last=hud}
@@ -571,7 +763,7 @@ if(k!==4&&floor>=2&&left%6===2){
 }
 encounter(a);point(a);en.push(a);return a}
 function phaseTick(){
-if(phase==='countdown'&&t>=bossDue){phase='boss';makeEnemy(4,false);makeEnemy(4,true);note(pairTitle())}
+if(phase==='countdown'&&t>=bossDue){phase='boss';if(raid){let e=makeEnemy(4,false,0,enemyPower(4)*4);e.raid=true;e.stage=1;e.v*=.74}else{makeEnemy(4,false);makeEnemy(4,true)}note(pairTitle())}
 if(killMark&&t>=killMark.until){let i=board.indexOf(killMark.unit);if(i>=0){board[i]=null;note('Босс уничтожил бойца')}killMark=null}
 }
 function endPhase(){
@@ -1078,7 +1270,12 @@ if(e.kindId===12&&e.d<290)d*=.55
 let need=armor()
 if(l<need)d*=.22**(need-l)
 if(e.armor>0){let blocked=Math.min(e.armor,d);e.armor-=blocked;d-=blocked}}
-e.hit=t;let val=d*(e.mark>t?1.25:1);logHit(e,Math.min(e.h,val),ai,id);e.h-=val}
+e.hit=t;let val=d*(e.mark>t?1.25:1)
+if(e.raid){
+ if(e.transition>t)return
+ if(e.stage<3)val=Math.min(val,Math.max(0,e.h-e.max*(e.stage===1?.6:.25)))
+}
+logHit(e,Math.min(e.h,val),ai,id);e.h-=val}
 function step(dt){
 t+=dt;phaseTick();dust=dust.filter(a=>a.end>t);cd=Math.max(0,cd-dt);next-=dt
 timer-=dt
@@ -1093,7 +1290,7 @@ if(e.role===2&&e.h>0&&t>=e.healAt){
  if(target){target.h=Math.min(target.max,target.h+target.max*.08);target.healed=t+.55}
 }
 if(e.k===4&&e.d>=0){
-cast(e,dt);if(!e.ai)extraBoss(e)}
+raidPhase(e);cast(e,dt);if(!e.ai)extraBoss(e)}
 if(e.dots){for(let z of e.dots){strike(e,z.power*Math.min(dt,z.left),z.lv,z.ai,z.id);z.left-=dt}e.dots=e.dots.filter(z=>z.left>0);if(e.h<=0)continue}
 e.stop-=dt;e.slow-=dt;if(e.stop<=0)e.d+=dt*e.v*(e.rage>t?2:1)*(e.slow>0?.55:1);point(e);if(e.d>=739){if(e.k!==4&&cap.shield>0)cap.shield--;else hp=Math.max(0,hp-(e.k===4?10:1));e.gone=true;beep(110,.25)}}
 en=en.filter(e=>!e.gone).sort((a,b)=>b.d-a.d);townTick();fortTick();formation(board);formation(ally);tickEffects(dt);capTick()
@@ -1110,14 +1307,14 @@ let judge=Math.floor(t/(4-.1*Math.min(15,save.stars[id])))%3
 if(!ai&&id===56){if(judge===1&&save.talents[id][0]===1)u.wait/=1.25;if(judge===2&&save.talents[id][0]===2)dmg*=1.35}
 u.wait/=(u.it?1.15:1)*(!ai&&cap.until[6]>t?1.2:1)*(1+u.haste)*(u.link?1.18:1)*(id===56&&judge===1?1.8:1)*(u.charge>=4?1.24:1)
 dmg*=(u.it?1.2:1)*(!ai&&cap.until[7]>t?1.2:1)*(u.link?1.25+.04*(u.link-4):1)*(id===56&&judge===2?2:1)*(u.charge?1+Math.min(40,u.charge)*.05+Math.max(0,u.charge-40)*.01+(u.charge>=8?.4:0):1)
-if(!ai){if(active==="rapid")u.wait/=1.07;if(active==="hunter"&&e.k===4)dmg*=1.15;u.wait/=rushUntil>t?2:1}if(u.r>=3)u.wait/=1.08;u.cycle=u.wait;let [mx,my]=muzzle(x,y,u,id);mx=x+(mx-x)*growth(u);my=y+13+(my-y-13)*growth(u);attack(u,id,e,dmg,lv,team===ally,mx,my)
+if(!ai){dmg*=1+(teamBonus[0]+(e.k===4?teamBonus[2]:0))/100;u.wait/=1+teamBonus[1]/100;if(active==="rapid")u.wait/=1.07;if(active==="hunter"&&e.k===4)dmg*=1.15;u.wait/=rushUntil>t?2:1}if(u.r>=3)u.wait/=1.08;u.cycle=u.wait;let [mx,my]=muzzle(x,y,u,id);mx=x+(mx-x)*growth(u);my=y+13+(my-y-13)*growth(u);attack(u,id,e,dmg,lv,team===ally,mx,my)
 })
 for(let e of en)if(e.h<=0&&e.frostBlast){
  let {d,lv,ai,id}=e.frostBlast;delete e.frostBlast
  for(let a of en)if(a.h>0&&eligible(a,ai)&&Math.hypot(a.x-e.x,a.y-e.y)<80)strike(a,d,lv,ai,id)
 }
 fx=fx.filter(f=>(f.time-=dt)>0)
-en=en.filter(e=>{if(e.h>0)return true;if(e.kindId===15&&e.k===4&&!e.reborn){e.reborn=true;e.h=e.max*.35;note("Лич воскрес!");return true}dust.push({...e,end:t+(e.k===4?.9:.55)});encounter(e,true);kills++;if(e.k===4)deadBoss++;if(e.ai)aiMoney+=e.k===4?110:14;else money+=Math.round((e.k===4?110:14)*(good===0?2:1));return false})
+en=en.filter(e=>{if(e.h>0)return true;if(e.kindId===15&&e.k===4&&!e.reborn){e.reborn=true;e.h=e.max*.35;note("Лич воскрес!");return true}dust.push({...e,end:t+(e.k===4?.9:.55)});encounter(e,true);kills++;if(e.k===4){deadBoss++;if(survival)survivalPay()}if(e.ai)aiMoney+=e.k===4?110:14;else money+=Math.round((e.k===4?110:14)*(good===0?2:1));return false})
 if(!hp)finish('Поражение')
 else if(!left&&!en.length)endPhase()
 }
@@ -1326,7 +1523,7 @@ function townTick(){
   if(e.h<=0||e.train===a.rail||Math.abs(e.x-440)>23||front<e.y-15||front>e.y+199)continue
   e.train=a.rail
   let d=Math.min(e.h,e.k===4?e.max*.18:e.h)
-  e.h-=d;a.hits.push({at:t,d});e.flash=t+.22
+  if(e.raid&&e.stage<3)d=Math.min(d,Math.max(0,e.h-e.max*(e.stage===1?.6:.25)));e.h-=d;a.hits.push({at:t,d});e.flash=t+.22
  }
  a.hits=a.hits.filter(h=>t-h.at<.9)
  if(t>=a.flight&&phase==='waves'&&!a.ship){
@@ -1482,7 +1679,7 @@ if(u){hero(x,b,u,i);if(u.stun>t){dot(x,b,24,'#ff440078');txt('🔥',x,b,20)}}els
 }
 rect(465,284,30,62,'#263543');for(let j=0;j<3;j++)rect(470+j*8,289,4,52,'#d7c19a')
 for(let e of [...en,...dust]){
-let boss=e.k===4,n=e.skin,sz=boss?61:39;enemyActor(e,boss,n,sz);if(e.end)continue
+let boss=e.k===4,n=e.skin,sz=e.raid?90+5*e.stage:boss?61:39;if(e.raid&&!e.end){dot(e.x,e.y,42+Math.sin(t*6)*3,['','#f5c34255','#ff734877','#c4366099'][e.stage])}enemyActor(e,boss,n,sz);if(e.end)continue
 if(e.criticalUntil>t)txt('КРИТ!',e.x+15,e.y+19,13,'#ffe458')
 if(e.armor>0||e.rage>t||e.flash>t){C.beginPath();C.arc(e.x,e.y,31,0,7);C.strokeStyle=e.armor>0?'#64eeff':'#ff6119';C.lineWidth=4;C.stroke()}
 if(e.mark>t)txt('✪',e.x,e.y-12,16,'#ffe334');if(e.dots?.length)dot(e.x+11,e.y-8,4,'#ff7624');if(e.stop>0)dot(e.x,e.y,sz*.48,'#70ddff7a')
@@ -1541,7 +1738,7 @@ save.commander=validKit(save.commander)
 let cap,slotPick=0
 const chiefPic=new Image()
 function avatarPic(){
-if(chiefPic.src)return
+if(chiefPic.src&&chiefPic.dataset.idx===String(save.avatar))return;chiefPic.dataset.idx=String(save.avatar);if(save.avatar>=20){chiefPic.src=elitePic(save.avatar);return}
 let el=document.querySelector('#combatData .avatar')
 if(el)chiefPic.src=getComputedStyle(el).backgroundImage.slice(5,-2)
 }
@@ -1581,7 +1778,7 @@ if(cap.until[0]>t&&e.d>=170&&e.d<230&&!(e.hot>t)){capHit(e,1.3);reaction(e,"fire
 if(cap.until[1]>t&&e.k!==4&&e.d>=100&&e.d<265){e.slow=Math.max(e.slow,.3);reaction(e,'water',powerCap(),armor(),false,-1)}
 }}
 function showCap(){
-dot(440,594,23,'#382e28');dot(440,594,21,'#ffd267');avatarPic();if(chiefPic.naturalWidth){let n=save.avatar||0,sw=chiefPic.width/5,sh=chiefPic.height/4;C.save();C.beginPath();C.arc(440,594,20,0,7);C.clip();C.drawImage(chiefPic,n%5*sw,Math.floor(n/5)*sh,sw,sh,420,574,40,40);C.restore()};txt('🛡'+cap.shield,440,625,12)
+dot(440,594,23,'#382e28');dot(440,594,21,'#ffd267');avatarPic();if(chiefPic.naturalWidth){let n=save.avatar||0,sw=chiefPic.width/5,sh=chiefPic.height/4;C.save();C.beginPath();C.arc(440,594,20,0,7);C.clip();if(n>=20)C.drawImage(chiefPic,420,574,40,40);else C.drawImage(chiefPic,n%5*sw,Math.floor(n/5)*sh,sw,sh,420,574,40,40);C.restore()};txt('🛡'+cap.shield,440,625,12)
 for(let sign of [-1,1]){
 if(cap.until[1]>t){for(let j=0;j<4;j++){let y=315+sign*(38+j*40);dot(65,y,21,'#27b7ff99');dot(65+5*Math.sin(t*7+j),y,6,'#adefff88')}}
 if(cap.until[0]>t)for(let j=-2;j<=2;j++)txt('🔥',65+j*10,315+sign*90+Math.sin(9*t+j)*4,21)}
@@ -1611,13 +1808,13 @@ sessionStorage.removeItem('legionAuth');location.reload()}
 for(let i=58;i<61;i++)skills[i][1]+=' ИТ-отдел из Кириллки, Вадимки и Яшки по сторонам клеток даёт группе +20% урона и +15% скорости атаки.';
 function cleanName(s){return String(s||'').trim().replace(/[^\p{L}\p{N} _-]/gu,'').slice(0,16)}
 save.nick=cleanName(save.nick)
-save.avatar=Number.isInteger(save.avatar)&&save.avatar>=0&&save.avatar<20?save.avatar:0
-function face(n){return '<i class=avatar style="background-position:'+n%5*25+'% '+Math.floor(n/5)*100/3+'%"></i>'}
+save.avatar=Number.isInteger(save.avatar)&&save.avatar>=0&&save.avatar<25?save.avatar:0
+function face(n){if(n>=20)return '<i class=avatar style="background-image:url('+elitePic(n)+');background-size:cover"></i>';return '<i class=avatar style="background-position:'+n%5*25+'% '+Math.floor(n/5)*100/3+'%"></i>'}
 function avatarGate(n){return n<2?0:Math.ceil((n-1)*20/18)}
-function unlocked(n){return !avatarGate(n)||save.clears[avatarGate(n)-1]>0}
+function unlocked(n){if(n>=20)return camp().done.length>=10*(n-19);return !avatarGate(n)||save.clears[avatarGate(n)-1]>0}
 function profile(){
 let first=!save.nick,d=$('info'),chosen=unlocked(save.avatar)?save.avatar:0
-popup('<h2>'+(first?'Добро пожаловать в Легион':'Профиль командира')+'</h2><input id=nick maxlength=16 autocomplete=off placeholder="Ваше имя"><p>'+(first?'Введите имя и выберите портрет':'Смена имени · 1 000 баксов. Портрет меняется бесплатно.')+'</p><div id=faces>'+Array.from({length:20},(_,i)=>'<button '+(unlocked(i)?'':'disabled')+'>'+face(i)+(unlocked(i)?'':'<small>Этаж '+avatarGate(i)+'</small>')+'</button>').join('')+'</div><p id=errNick></p><button class=gold id=acceptNick>Сохранить</button><button onclick="accountPanel()">Перенос прогресса</button><button style="background:#952e30" onclick="wipeProfile()">Сбросить данные</button>')
+popup('<h2>'+(first?'Добро пожаловать в Легион':'Профиль командира')+'</h2><input id=nick maxlength=16 autocomplete=off placeholder="Ваше имя"><p>'+(first?'Введите имя и выберите портрет':'Смена имени · 1 000 баксов. Портрет меняется бесплатно.')+'</p><div id=faces>'+Array.from({length:25},(_,i)=>'<button '+(unlocked(i)?'':'disabled')+'>'+face(i)+(unlocked(i)?'':'<small>'+(i>=20?10*(i-19)+' мед.':'Этаж '+avatarGate(i))+'</small>')+'</button>').join('')+'</div><p id=errNick></p><button class=gold id=acceptNick>Сохранить</button><button onclick="accountPanel()">Перенос прогресса</button><button style="background:#952e30" onclick="wipeProfile()">Сбросить данные</button>')
 if(first){d.lastElementChild.remove();d.oncancel=e=>{if(!save.nick)e.preventDefault()}}
 $('nick').value=save.nick
 const accountButton=d.querySelector('button[onclick="accountPanel()"]')
@@ -1732,14 +1929,15 @@ for(let id=0;id<art.length;id++){
  pics[id]=card.toDataURL('image/webp',.94)
 }
 outfit();reset();home();$('info').addEventListener('close',()=>{if(!save.nick&&!$('info').open)profile()});if(!save.nick)profile()}
-const types=['Обычные','Редкие','Эпические','Легендарные'],tones=['#bfce9b','#67ed80','#ed73f4','#ffcb45'],rar=i=>i>=54?3:i>=52?2:i>=50?1:i<18?0:i<33?1:i<44?2:3,gate=[1,3,6,10],waves=f=>challenge||Math.min(50,5+5*f),reward=f=>200+100*f,rank=()=>1+Math.floor(save.total/600),trainingCost=n=>Math.round((300+100*n)*[1,1.25,1.6,2][tier(n+1)]*(n<2?.56:.52)),price=i=>Math.max(0,trainingCost(save.stars[i])-save.credit[i])
+const types=['Обычные','Редкие','Эпические','Легендарные'],tones=['#bfce9b','#67ed80','#ed73f4','#ffcb45'],rar=i=>i>=54?3:i>=52?2:i>=50?1:i<18?0:i<33?1:i<44?2:3,gate=[1,3,6,10],waves=f=>raid?5:challenge||Math.min(50,5+5*f),reward=f=>200+100*f,rank=()=>1+Math.floor(save.total/600),trainingCost=n=>Math.round((300+100*n)*[1,1.25,1.6,2][tier(n+1)]*(n<2?.56:.52)),price=i=>Math.max(0,trainingCost(save.stars[i])-save.credit[i])
 let tab=0,floor=save.floor,deadBoss=0,settled=true
 function validTeam(a){return Array.isArray(a)&&a.length===5&&new Set(a).size===5&&a.every(i=>save.open.includes(i)&&jobs[i])}
 let initial=validTeam(save.team)?save.team:save.open.slice(0,5)
 save.teams=Array.from({length:5},(_,i)=>(validTeam(save.teams?.[i])?save.teams[i]:initial).slice())
 if(![0,1,2,3,4].includes(save.slot))save.slot=0
-party.push(...save.teams[save.slot]);save.team=party.slice();persist()
+party.push(...save.teams[save.slot]);save.team=party.slice();camp();persist()
 function pickTeam(n){
+ if(save.teams[n]?.some(away17))return hangar('В этом составе есть участник экспедиции')
 if(mode!=='menu'||!Number.isInteger(n)||n<0||n>4)return
 save.slot=n;party.splice(0,5,...save.teams[n]);save.team=party.slice();persist();home()
 }
@@ -1803,7 +2001,7 @@ transferPanel()
 
 function wallet(){return '<div class=wallet><button onclick="storePage()">'+coin('cash')+save.bucks+' <em>+</em></button><button onclick="storePage()">'+coin('gold')+save.coins.toLocaleString('ru-RU')+' <em>+</em></button></div>'}
 function head(){
-return '<div class=topline><button class=person onclick="profile()">'+face(save.avatar)+'<div>'+save.nick+'<small>Профиль · Ур. '+rank()+'　'+save.total%600+'/600</small><small class=accountBadge style="color:'+(window.legionAccount?.signedIn?'#8df2bc':'#ffd78b')+'">'+(window.saveLabel||'Сохранено на устройстве')+'</small><div class=track><div style="width:'+save.total%600/6+'%"></div></div></div></button>'+wallet()+'<strong class=xpCount>✦ '+save.xp+'</strong><button id=full onclick="fullscreen()" aria-label="Полный экран">⛶</button></div><nav>'+[3,1,0,2].map((x,i)=>'<button class="'+(tab===x?'current':'')+'" onclick="home('+x+');window.scrollTo(0,0)">'+symbolAt(i)+['Магазин','Герои','Бой','Статистика'][i]+'</button>').join('')+'</nav>'
+return '<div class=topline><button class=person onclick="profile()">'+face(save.avatar)+'<div>'+save.nick+(camp().title>=0?'<small>★ '+titles17[camp().title]+'</small>':'')+'<small>Профиль · Ур. '+rank()+'　'+save.total%600+'/600</small><small class=accountBadge style="color:'+(window.legionAccount?.signedIn?'#8df2bc':'#ffd78b')+'">'+(window.saveLabel||'Сохранено на устройстве')+'</small><div class=track><div style="width:'+save.total%600/6+'%"></div></div></div></button>'+wallet()+'<strong class=xpCount>✦ '+save.xp+'</strong><button id=full onclick="fullscreen()" aria-label="Полный экран">⛶</button></div><nav>'+[3,1,0,2].map((x,i)=>'<button class="'+(tab===x?'current':'')+'" onclick="home('+x+');window.scrollTo(0,0)">'+symbolAt(i)+['Магазин','Герои','Бой','Статистика'][i]+'</button>').join('')+'</nav>'
 }
 function hub(){
 let v=worlds[floor-1],badge=[save.day<today()?'!':'✓',save.tokens,equipped?'✓':supplyKeys.reduce((a,k)=>a+save[k],0),floor]
@@ -1842,7 +2040,7 @@ let {cost,sum}=plan(),part=plan(save.xp).cost
 return '<div id=prep>Средний уровень отряда '+(1+sum/5).toFixed(1)+' · Рекомендуется '+floor+(cost?' · Броня врагов −'+Math.round(100*(1-resistance()))+'% урона':'')+(cost?'<br><button class=gold onclick="prepare()" '+(!part?'disabled':'')+'>'+(part&&part<cost?'Усилить отряд':'Поднять до '+floor+' ур.')+' · '+(part||cost)+' опыта</button> '+(cost>save.xp?'До рекомендации не хватает '+(cost-save.xp)+' опыта. '+(save.box.length?'Откройте сундук.':'Обычно хватает 2–3 побед на предыдущем этаже с открытием сундуков.'):''):' · Отряд готов')+'</div><button class=gold id=fight onclick="battle()" >⚔　В БОЙ</button><button onclick="trialMenu()">Испытания этажа</button>'}
 var challenge=null
 function trialMenu(){
- popup('<h2>Испытания · этаж '+floor+'</h2><button onclick="trial(2)">Блиц · босс после второй волны</button><button onclick="trial(3)">Экономия · три волны без стартовых монет</button><button onclick="this.parentNode.close()">Назад</button>')
+ popup('<h2>Испытания · этаж '+floor+'</h2><p>За победу — 50 золота и 20 опыта за каждую волну.</p><button onclick="trial(2)">Блиц · босс после второй волны</button><button onclick="trial(3)">Экономия · три волны без стартовых монет</button><button onclick="this.parentNode.close()">Назад</button>')
 }
 function trial(length){
  $('info').close()
@@ -1850,7 +2048,9 @@ function trial(length){
  battle()
  if(length===3)money=0
 }
-function battle(){if(floor>save.limit||mode!=='menu')return;scores=[Array(5).fill(0),Array(5).fill(0)];events=[];impacts=[];settled=false;deadBoss=0;if(survival)floor=1;forts=[null,null,null];bursts=[];rushUntil=districtReady=clearedWaves=0;resetTown();reset();resetCaptain();active=!challenge&&equipped&&save[equipped]>0?equipped:"";if(active&&!challenge){save[active]--;persist();if(active==="fund")money+=40
+function battle(){if(floor>save.limit||mode!=='menu')return;
+ if(party.some(away17)){survival=raid=false;challenge=null;return hangar('Верни бойца из экспедиции')}
+ teamBonus=gearBonuses();runGold=runXP=runTokens=runBoxes=0;scores=[Array(5).fill(0),Array(5).fill(0)];events=[];impacts=[];settled=false;deadBoss=0;if(survival)floor=1;forts=[null,null,null];bursts=[];rushUntil=districtReady=clearedWaves=0;resetTown();reset();resetCaptain();active=!challenge&&equipped&&save[equipped]>0?equipped:"";if(active&&!challenge){save[active]--;persist();if(active==="fund")money+=40
  if(active==='ward')cap.shield+=2
  if(active==='scout')board[5]=unit(Math.floor(Math.random()*5),2)}equipped="";names.splice(0,5,...party.map(i=>jobs[i]));$('home').hidden=true;document.querySelector('main').hidden=false;mode='play';start();$('up').innerHTML=party.map((i,k)=>'<button onclick="upgrade('+k+')">'+portrait(i)+'<span></span></button>').join('');ui()}
 function finish(result){
@@ -1859,10 +2059,10 @@ if(survival){
  survival=false;mode='lost';floor=save.floor
  let data=fieldBook(),best=data.record
  data.record=Math.max(best,clearedWaves);persist()
- if(result!=='Выход')popup('<h2>∞ Оборона завершена</h2><p>Пройдено волн · '+clearedWaves+' · Врагов '+kills+'</p><h3>'+(clearedWaves>best?'Новый рекорд! ':'Рекорд · ')+data.record+'</h3>'+report()+'<button class=gold onclick="this.parentNode.close();home(0)">В меню</button>')
+ if(result!=='Выход')popup('<h2>∞ Оборона завершена</h2><p>Боссы · '+deadBoss+' · +'+runGold+' золота · +'+runXP+' опыта · Жетоны '+runTokens+' · Сундуки '+runBoxes+'</p><p>Пройдено волн · '+clearedWaves+' · Врагов '+kills+'</p><h3>'+(clearedWaves>best?'Новый рекорд! ':'Рекорд · ')+data.record+'</h3>'+report()+'<button class=gold onclick="this.parentNode.close();home(0)">В меню</button>')
  return
 }
-if(challenge){challenge=null;mode=result==='Победа'?'won':'lost';if(result!=='Выход')popup('<h2>Испытание · '+result+'</h2>'+report()+'<button onclick="this.parentNode.close();home()">В меню</button>');return}
+if(raid||challenge)return specialFinish(result)
 save.games++;save.kills+=kills;save.bosses+=deadBoss
 save.history.unshift({f:floor,w,result});save.history.length=Math.min(10,save.history.length)
 let cash=save.clears[floor-1]?(save.clears[floor-1]%5===4?1:0):2+(floor%5===0?3:0);if(result==='Победа'){save.bucks+=cash;mode='won';save.wins++;save.coins+=150+50*floor;save.tokens++;save.clears[floor-1]++;save.limit=Math.max(save.limit,Math.min(20,floor+1));save.box.push(drop(floor))}
@@ -1883,7 +2083,7 @@ popup('<div class=prize style="--col:'+q*100/3+'%"><h2>'+boxNames[q]+' сунд�
 let panel=$('info').querySelector('.prize')
 beep(260);setTimeout(()=>{if(panel.isConnected&&$('info').open)beep(660+q*110,.4)},720)
 }
-function swap(i,k){if(!save.open.includes(i)||party.includes(i)||!party.includes(k))return;let inherited=Math.max(save.stars[i],save.stars[k]-1);if(inherited>save.stars[i]){save.stars[i]=inherited;decorate(i)}party[party.indexOf(k)]=i;save.teams[save.slot]=party.slice();save.team=party.slice();persist();$('info').close();home()}
+function swap(i,k){if(away17(i))return hangar('Боец в экспедиции');if(!save.open.includes(i)||party.includes(i)||!party.includes(k))return;let inherited=Math.max(save.stars[i],save.stars[k]-1);if(inherited>save.stars[i]){save.stars[i]=inherited;decorate(i)}party[party.indexOf(k)]=i;save.teams[save.slot]=party.slice();save.team=party.slice();persist();$('info').close();home()}
 function train(i){let p=price(i);if(save.xp<p||!save.open.includes(i))return;save.xp-=p;save.credit[i]=0;save.stars[i]++;decorate(i);persist();home();details(i);promotion([i])}
 function actions(i){return '<button onclick="talentTree('+i+')">✦ Таланты · '+save.talents[i].filter(Boolean).length+'/4</button><br>'+heroActions(i)}
 const specialties=[
@@ -2000,7 +2200,7 @@ function details(i){let on=party.includes(i),v=save.stars[i]
 popup('<canvas width="320" height="74" id="demo"></canvas><h2>'+jobs[i]+' · Ур. '+(v+1)+' · '+types[rar(i)]+'</h2><p>Бонус редкости к урону +'+[0,5.5,11,17][rar(i)].toLocaleString('ru-RU')+'% · Уже учтён в таблице</p><strong style="color:#ffdc76">'+skills[i][0]+'</strong><p style="font-size:14px">'+skills[i][1]+'</p>'+'<table><tr><th>В бою</th><th>Урон</th><th>Атак/с</th><th>Цена</th></tr>'+[0,1,2,3,4,5].map(l=>'<tr><td>'+l+'</td><td>'+damage(i,l)+'</td><td>'+rateOf(i,l).toFixed(2)+'</td><td>'+(prices[l-1]||'—')+'</td></tr>').join('')+'</table>'+actions(i));preview(i)}
 function upgrade(k){let cost=prices[levels[k]];if(mode==='play'&&money>=cost){money-=cost;levels[k]++;parts++;if(party.includes(57))note("Запчасти Тэки • "+parts);board.forEach(u=>{if(u?.k===k)u.up=t+.9});beep(740);ui()}}
 function refresh(){if(mode==='menu')return;Array.from($('up').children).forEach((el,k)=>{let l=levels[k];el.disabled=mode!=='play'||l===5||money<prices[l];el.lastChild.textContent=jobs[party[k]]+' '+l+' · '+(prices[l]||'★')});if(['lost','won'].includes(mode))$('go').textContent='В меню'}
-$('back').onclick=()=>{if(mode==='play')mode='pause';if(mode==='pause'){if(!confirm('Покинуть бой без награды?'))return;finish('Выход')}home()}
+$('back').onclick=()=>{if(mode==='play')mode='pause';if(mode==='pause'){if(!confirm(survival?'Завершить оборону? Добыча за боссов сохранена.':'Покинуть бой без награды?'))return;finish('Выход')}home()}
 let prev=0,lastUI=-1000
 function frame(ms){let dt=Math.min(.09,(ms-prev)/1000)*speed;prev=ms;while(!rolling&&dt>0&&mode==='play'){step(Math.min(.03,dt));dt-=.03}if(ms-lastUI>80){ui();lastUI=ms}requestAnimationFrame(frame);if(mode==='menu')liveCards(ms);if(mode!=='menu'){C.save();try{draw()}finally{C.restore()}}}
 $('power').previousElementSibling.innerHTML=coin();
@@ -2018,7 +2218,7 @@ if(!p||!Object.keys(save).every(k=>typeof save[k]!=='number'||num(p[k]))||!stage
 ||!arr(p.box,b=>num(b,3)||stage(b.f)&&num(b.q,3)&&(!b.training||num(b.training,1000000)&&p.open.includes(b.student)))||!arr(p.history,h=>stage(h.f)&&num(h.w,105)&&['Победа','Поражение','Выход','Выход из боя'].includes(h.result)))throw Error('Проверьте файл сохранения.')
 let b=p.expedition||{},d=b.daily
  if(!num(b.record??0)||Object.entries(b.entries||{}).some(([id,e])=>!num(+id,59)||!num(e.kills))||d&&(!num(d.day)||!arr(d.n,n=>num(n),3)||!arr(d.claimed,x=>typeof x==='boolean',3)))throw Error('Ошибка данных экспедиции')
- p.expedition=b
+ validateHQ(b.hq);p.expedition=b
  p.talents=readTalents(p)
 p.commander=validKit(p.commander);return Object.fromEntries(Object.keys(save).map(k=>[k,p[k]]))
 }
