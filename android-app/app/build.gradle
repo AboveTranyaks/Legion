@@ -10,8 +10,8 @@ android {
         applicationId 'io.github.abovetranyaks.legion'
         minSdk 26
         targetSdk 35
-        versionCode 14
-        versionName '2.0-offline'
+        versionCode 15
+        versionName '2.1-offline'
     }
 
     compileOptions {
