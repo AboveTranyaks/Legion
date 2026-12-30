@@ -10,7 +10,7 @@ muzzle=(x,y)=>[x,y];
 
 let stats=Array.from({length:20},(_,i)=>({floor:i+1,attempts:0,wins:0,losses:0,chests:0,heroes:[],talents:[],team:[]}))
 let swaps=[],target=1,attempts=0
-save.nick='Игрок';home()
+if(process.argv.includes("--winter"))world19().pet=1;save.nick='Игрок';home()
 function merge(){let a=board.findIndex((u,i)=>u&&board.findIndex((v,j)=>j!==i&&same(u,v))>=0);if(a<0)return;let b=board.findIndex((v,j)=>j!==a&&same(board[a],v));drag={i:a,u:board[a],id:1,el:{remove(){}}};c.getBoundingClientRect=()=>({left:0,top:0,width:500,height:630});let [clientX,clientY]=pos(b,false);c.onpointerup({pointerId:1,clientX,clientY})}
 function talents(){
 for(let id of party)for(let k=0;k<4;k++)if(save.stars[id]+1>=5*(k+1)&&!save.talents[id][k]){
@@ -22,6 +22,7 @@ function upgradeTeam(){floor=target;let before=party.map(i=>save.stars[i]);prepa
 function swapNew(row){let options=save.open.filter(i=>!party.includes(i)&&i!==50&&i!==51).sort((a,b)=>rar(b)-rar(a)||save.stars[b]-save.stars[a]);if(!options.length)return;let id=options[0],weak=party.filter(i=>i<50).sort((a,b)=>rar(a)-rar(b)||save.stars[a]-save.stars[b])[0];if(weak===undefined||rar(id)<=rar(weak))return;swap(id,weak);swaps.push([row.floor,jobs[weak],jobs[id]])}
 while(target<=20&&attempts<100){
 upgradeTeam()
+if(process.argv.includes("--winter"))for(let id of party)if(save.stars[id]>=9)world19().spec[id]=id%3
 let f=target>1&&plan().cost?target-1:target
 if(f>save.limit)throw Error('locked '+f)
 floor=f;let row=stats[f-1];row.attempts++;attempts++
