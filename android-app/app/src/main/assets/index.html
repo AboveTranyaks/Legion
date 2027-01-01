@@ -329,6 +329,19 @@ main:has(#order23:not([hidden])) #tip{visibility:hidden}
 .parade30 b{animation:enter24 .5s .45s backwards}
 @keyframes salute30{0%,100%{transform:translateY(0)}44%{transform:translateY(-10px) rotate(-6deg)}80%{transform:translateY(1px)}}
 }
+</style><style>
+.duel31{background:#101f30;border:1px solid #58768b;border-radius:14px;padding:10px;margin:10px 0;color:#fff5d6;font-size:14px;overflow-wrap:anywhere}
+.duel31 header{display:flex;justify-content:space-between;color:#63deff;margin-top:6px}
+.duel31 header b:last-child{color:#ffa27a}
+.duel31 .split31{height:8px;background:#e77149;border-radius:6px;overflow:hidden;margin:4px 0}
+.duel31 i{display:block;background:linear-gradient(#8ff4ff,#188bd9);height:100%}
+.duel31 summary{cursor:pointer;padding:12px 6px;background:#214864;border-radius:8px;margin-top:6px;text-align:left}
+.duel31 details:last-child summary{background:#723931}
+.duel31 article{display:grid;grid-template-columns:38px 1fr auto;align-items:center;gap:6px;text-align:left;font-size:13px;margin:6px 0}
+.duel31 article img{width:38px;height:40px;object-fit:contain}
+.duel31 article .split31{background:#344353;height:5px}
+.duel31 details:last-child i{background:#ff916b}
+.duel31 strong{display:block;color:#b5ccd8;font-size:12px}
 </style><div id=home><div id=bar></div><div id=roster></div></div><dialog id=info></dialog><dialog id=sector><h2 id=sectorTitle></h2><p id=sectorPair></p><div class=dial><div id=modWheel></div></div><div id=outcome></div><button id=spinMods class=gold></button></dialog><main hidden><header><button onclick="fullscreen()" aria-label="Полный экран">⛶</button><button id=back>Отряд</button><button id=sound>Звук ✓</button><button id=aim25 hidden onclick="cycle25()"></button><button id=rate>×1</button><button id=pause>Ⅱ</button></header>
 <section><span id=life></span><button id=combatData onclick="inspectFight()"></button><span id=wave></span></section>
 <style>
@@ -1071,7 +1084,18 @@ let j=count.get(m.e)||0;count.set(m.e,j+1);if(j>2)continue
 C.save();C.globalAlpha=Math.min(1,(.72-age)*5);C.translate(Math.max(28,Math.min(473,m.x+12)),Math.max(14,m.y-6-27*age-j*13));C.scale(1/ratio,1);C.font='900 13px system-ui';C.textAlign='center';C.lineWidth=3;C.strokeStyle='#241c26';let s='−'+Math.max(1,Math.round(m.d));C.strokeText(s,0,0);C.fillStyle=m.side?'#ffc9a6':'#edffff';C.fillText(s,0,0);C.restore()}
 }
 function report(){
-return [0,1].map(side=>'<div class="report side'+side+'"><b>'+(side?'Союзник ИИ':save.nick)+' · '+total(side).toLocaleString('ru-RU')+' урона</b>'+stats18(side)+(!side?'<p>Командир · '+Math.round(scores[0][5]||0)+'</p>':'')+party.map((id,k)=>'<div>'+portrait(id)+'<span>'+jobs[id]+'</span><meter min=0 max="'+Math.max(1,total(side))+'" value="'+scores[side][k]+'"></meter>'+Math.round(scores[side][k]).toLocaleString('ru-RU')+'</div>').join('')+'</div>').join('')+'<details><summary>Журнал последних попаданий</summary>'+events.map(m=>'<p>'+(m.side?'ИИ':'Вы')+' · '+(m.id===-1?'Командир':jobs[m.id])+' → '+m.label+' −'+m.d.toFixed(1)+'</p>').join('')+'</details>'
+ const sums=[total(0),total(1)],all=sums[0]+sums[1],share=all?Math.round(1000*sums[0]/all)/10:50
+ const fmt=n=>Math.round(n).toLocaleString('ru-RU')
+ const nick=String(save.nick||'Вы').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+ return '<section class="duel31"><small>ОБЩИЙ УРОН · '+fmt(all)+'</small><header><b>Вы '+(all?share+'%':'—')+'</b><b>ИИ '+(all?Math.round((100-share)*10)/10+'%':'—')+'</b></header><div class="split31"><i style="width:'+share+'%"></i></div><small>Сезон +'+run18.points+' ✦'+(run18.fragments?' · Фрагменты +'+run18.fragments:'')+'</small>'+
+ sums.map((sum,side)=>{
+ const arr=scores[side],order=party.map((_,i)=>i).sort((a,b)=>arr[b]-arr[a])
+ return '<details><summary>'+(side?'Союзник ИИ':nick)+' · '+fmt(sum)+'</summary><small>Урон и доля в отряде · Убийства · Суператаки</small>'+
+ order.map((k,j)=>{
+ const pct=Math.min(100,Math.round(100*arr[k]/Math.max(1,sum)))
+ return '<article>'+portrait(party[k])+'<div>'+(!j&&arr[k]>0?'★ ':'')+jobs[party[k]]+'<strong>'+fmt(arr[k])+' · '+pct+'%</strong><div class="split31"><i style="width:'+pct+'%"></i></div></div><b>'+run18.kills[side][k]+' / '+run18.casts[side][k]+'</b></article>'
+ }).join('')+(!side?'<small>Командир · '+fmt(arr[5]||0)+'</small>':'')+'</details>'
+ }).join('')+'</section>'+'<details><summary>Журнал последних попаданий</summary>'+events.map(m=>'<p>'+(m.side?'ИИ':'Вы')+' · '+(m.id===-1?'Командир':jobs[m.id])+' → '+m.label+' −'+m.d.toFixed(1)+'</p>').join('')+'</details>'
 }
 function inspectFight(){
 let resume=mode==='play';if(resume)mode='pause'
@@ -1685,7 +1709,7 @@ function ground20(ai){
  // Keep cover outside the firing silhouettes, even in a prone stance.
  const y=ai?36:354
  for(let row=0;row<4;row++){
- let intact=front30?.covers[row]!==0
+ let intact=(ai?front30?.allyCovers:front30?.covers)?.[row]!==0
  prop20(intact?[0,1,2,0][row]:5,row%2?399:98,y+30+row*60,intact?24:17)
  }
 }
@@ -2328,7 +2352,7 @@ let judge=Math.floor(t/(4-.1*Math.min(15,save.stars[id])))%3
 if(!ai&&id===56){if(judge===1&&save.talents[id][0]===1)u.wait/=1.25;if(judge===2&&save.talents[id][0]===2)dmg*=1.35}
 u.wait/=(u.it?1.15:1)*(!ai&&cap.until[6]>t?1.2:1)*(1+u.haste)*(u.link?1.18:1)*(id===56&&judge===1?1.8:1)*(u.charge>=4?1.24:1)
 dmg*=(u.it?1.2:1)*(!ai&&cap.until[7]>t?1.2:1)*(u.link?1.25+.04*(u.link-4):1)*(id===56&&judge===2?2:1)*(u.charge?1+Math.min(40,u.charge)*.05+Math.max(0,u.charge-40)*.01+(u.charge>=8?.4:0):1)
-if(!ai){dmg*=1+(teamBonus[0]+(e.k===4?teamBonus[2]:0))/100;u.wait/=1+teamBonus[1]/100;if(active==="rapid")u.wait/=1.07;if(active==="hunter"&&e.k===4)dmg*=1.15;u.wait/=rushUntil>t?2:1;if(field25?.rush>t)u.wait/=1.12;if(front30?.covers[i>>2])u.wait/=1.025}if(u.r>=3)u.wait/=1.08;u.cycle=u.wait;let [mx,my]=muzzle(x,y,u,id);mx=x+(mx-x)*growth(u);my=y+13+(my-y)*growth(u);attack(u,id,e,dmg,lv,team===ally,mx,my)
+if(!ai){dmg*=1+(teamBonus[0]+(e.k===4?teamBonus[2]:0))/100;u.wait/=1+teamBonus[1]/100;if(active==="rapid")u.wait/=1.07;if(active==="hunter"&&e.k===4)dmg*=1.15;u.wait/=rushUntil>t?2:1;if(field25?.rush>t)u.wait/=1.12;}if((ai?front30?.allyCovers:front30?.covers)?.[i>>2])u.wait/=1.025;if(u.r>=3)u.wait/=1.08;u.cycle=u.wait;let [mx,my]=muzzle(x,y,u,id);mx=x+(mx-x)*growth(u);my=y+13+(my-y)*growth(u);attack(u,id,e,dmg,lv,team===ally,mx,my)
 })
 for(let e of en)if(e.h<=0&&e.frostBlast){
  let {d,lv,ai,id}=e.frostBlast;delete e.frostBlast
@@ -2813,7 +2837,7 @@ function board30(){
  return true
 }
 function reset30(){
- front30={covers:[1,1,1,1],mini:0,ready:5,air:15,events:[],index:0}
+ front30={covers:[1,1,1,1],allyCovers:[1,1,1,1],mini:0,ready:5,air:15,events:[],index:0}
  boardPreload30()
 }
 function boardPreload30(){
@@ -2829,11 +2853,11 @@ function tacticsTick30(){
  e.used30=true
  let k=(e.kindId-1)%3,team=e.ai?ally:board
  if(k===0){
- let row=f.covers.findIndex((v,i)=>v&&team.slice(i*4,i*4+4).some(Boolean))
- if(row<0)row=f.covers.indexOf(1)
+ const cover=e.ai?f.allyCovers:f.covers;let row=cover.findIndex((v,i)=>v&&team.slice(i*4,i*4+4).some(Boolean))
+ if(row<0)row=cover.indexOf(1)
  if(row<0)continue
- f.covers[row]=0
- f.events.push({at:t,k:4,row})
+ cover[row]=0
+ f.events.push({at:t,k:4,row,ai:e.ai})
  }else if(k===1){
  for(let i=0;i<2;i++)makeEnemy(1,e.ai,5+i*31,enemyPower(1)*.52)
  }else{
@@ -2884,7 +2908,7 @@ function render30(){
  for(let a of f.events){
  let q=t-a.at
  if(a.k===4){
- if(q<.65)for(let y of [66,384])ring24(99,y+60*a.row,28*q,'#ff812e',1-q/.65)
+ if(q<.65)ring24(a.row%2?399:98,(a.ai?66:384)+60*a.row,28*q,'#ff812e',1-q/.65)
  continue
  }
  if(a.k===3){
